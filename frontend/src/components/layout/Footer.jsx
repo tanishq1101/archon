@@ -1,30 +1,32 @@
 import { Link } from "react-router-dom";
 import Logo from "@/components/common/Logo";
 
+const COLS = [
+  ["Product", [["Failure log", "/#log"], ["Method", "/#method"], ["Board", "/#board"], ["Spec sheet", "/#spec"]]],
+  ["Console", [["Command center", "/app"], ["New mission", "/app/missions/new"], ["Context vault", "/app/vault"], ["Review gate", "/app/review"]]],
+  ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"]]],
+];
+
 export default function Footer() {
   return (
-    <footer className="relative border-t border-white/[0.06] px-6 pb-10 pt-14">
-      <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div>
+    <footer className="border-t border-ink bg-paper">
+      <div className="mx-auto grid max-w-[1360px] md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="border-b border-line px-5 py-8 md:border-b-0 md:border-r md:px-8">
           <Logo />
-          <p className="mt-4 max-w-xs text-sm leading-6 text-fog-3">
-            Mission control for AI coding agents. Specs in, verified code out.
+          <p className="mt-4 max-w-xs text-sm leading-6 text-ink-2">
+            Plans the work your coding agents do and holds every diff until it proves the checks pass.
           </p>
         </div>
-        {[
-          ["Product", [["Spec compiler", "/#product"], ["Work graph", "/#product"], ["Review gate", "/#product"], ["Context vault", "/#product"]]],
-          ["Workflow", [["The loop", "/#loop"], ["Principles", "/#principles"], ["FAQ", "/#faq"]]],
-          ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"]]],
-        ].map(([title, links]) => (
-          <div key={title}>
+        {COLS.map(([title, links]) => (
+          <div key={title} className="border-b border-line px-5 py-8 md:border-b-0 md:border-r md:px-8 md:last:border-r-0">
             <div className="label mb-4">{title}</div>
-            <ul className="space-y-2.5">
+            <ul className="space-y-2">
               {links.map(([label, href]) => (
                 <li key={label}>
                   {href.startsWith("/#") ? (
-                    <a href={href} className="text-sm text-fog-3 transition-colors hover:text-fog">{label}</a>
+                    <a href={href} className="text-sm text-ink-2 hover:text-ink hover:underline hover:decoration-sig hover:decoration-2 hover:underline-offset-4">{label}</a>
                   ) : (
-                    <Link to={href} className="text-sm text-fog-3 transition-colors hover:text-fog">{label}</Link>
+                    <Link to={href} className="text-sm text-ink-2 hover:text-ink hover:underline hover:decoration-sig hover:decoration-2 hover:underline-offset-4">{label}</Link>
                   )}
                 </li>
               ))}
@@ -32,9 +34,11 @@ export default function Footer() {
           </div>
         ))}
       </div>
-      <div className="mx-auto mt-14 flex max-w-6xl flex-col justify-between gap-3 border-t border-white/[0.05] pt-6 text-xs text-fog-4 md:flex-row">
-        <span>© {new Date().getFullYear()} Archon. Bring your own model via OpenRouter.</span>
-        <span className="font-mono">v2.0 · spec → graph → gate</span>
+      <div className="border-t border-line">
+        <div className="mx-auto flex max-w-[1360px] flex-col justify-between gap-2 px-5 py-4 font-mono text-[11px] uppercase tracking-wider text-ink-3 md:flex-row md:px-8">
+          <span>© {new Date().getFullYear()} Archon · bring your own model via OpenRouter</span>
+          <span>Rev 3.0 · spec / graph / gate</span>
+        </div>
       </div>
     </footer>
   );

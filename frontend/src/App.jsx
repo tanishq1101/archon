@@ -19,8 +19,10 @@ const ReviewGate = lazy(() => import("@/pages/app/ReviewGate"));
 
 function FullScreenLoader() {
   return (
-    <div className="grid min-h-screen place-items-center bg-ink-950 text-fog-3">
-      <Spinner className="h-6 w-6 text-ember" />
+    <div className="grid min-h-screen place-items-center bg-paper text-ink">
+      <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-wider text-ink-3">
+        <Spinner className="h-4 w-4 text-sig" /> Loading console
+      </div>
     </div>
   );
 }
@@ -68,7 +70,14 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-      <Toaster theme="dark" position="bottom-right" toastOptions={{ className: "!bg-ink-850 !border-white/10 !text-fog" }} />
+      <Toaster
+        theme="light"
+        position="bottom-right"
+        toastOptions={{
+          className: "!rounded-[3px] !border !border-ink !bg-paper-50 !text-ink !shadow-none !font-sans",
+          classNames: { description: "!text-ink-3", success: "!border-l-[6px] !border-l-go", error: "!border-l-[6px] !border-l-stop", warning: "!border-l-[6px] !border-l-caution" },
+        }}
+      />
     </ErrorBoundary>
   );
 }

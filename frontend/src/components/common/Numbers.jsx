@@ -5,43 +5,38 @@ export function CountUp({ value = 0, format = (v) => Math.round(v).toLocaleStrin
   const mv = useMotionValue(0);
   const text = useTransform(mv, format);
   useEffect(() => {
-    const controls = animate(mv, value, { duration: 1.1, ease: [0.2, 0.7, 0.2, 1] });
+    const controls = animate(mv, value, { duration: 0.9, ease: [0.2, 0.7, 0.2, 1] });
     return () => controls.stop();
   }, [mv, value]);
-  return <motion.span>{text}</motion.span>;
+  return <motion.span className="num">{text}</motion.span>;
 }
 
-export function Ring({ percent = 0, size = 56, stroke = 5, color = "#5EE6D0" }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
+/** Segmented meter: one cell per 5%, filled cells in ink, the leading edge in signal. */
+export function Meter({ percent = 0, cells = 20, className = "" }) {
+  const filled = Math.round((Math.min(100, Math.max(0, percent)) / 100) * cells);
   return (
-    <svg width={size} height={size} className="-rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,.07)" strokeWidth={stroke} fill="none" />
-      <motion.circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        stroke={color}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        fill="none"
-        strokeDasharray={c}
-        initial={{ strokeDashoffset: c }}
-        animate={{ strokeDashoffset: c * (1 - Math.min(100, percent) / 100) }}
-        transition={{ duration: 1.2, ease: [0.2, 0.7, 0.2, 1] }}
-      />
-    </svg>
+    <div className={`flex gap-[2px] ${className}`} aria-label={`${percent}%`}>
+      {Array.from({ length: cells }, (_, i) => (
+        <motion.span
+          key={i}
+          className={`h-2.5 flex-1 ${i < filled ? (i === filled - 1 && filled < cells ? "bg-sig" : "bg-ink") : "bg-paper-300/70"}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: i * 0.02 }}
+        />
+      ))}
+    </div>
   );
 }
 
 export function ProgressBar({ percent = 0, className = "" }) {
   return (
-    <div className={`h-1.5 overflow-hidden rounded-full bg-white/[0.06] ${className}`}>
+    <div className={`h-1 bg-paper-300/70 ${className}`}>
       <motion.div
-        className="h-full rounded-full bg-gradient-to-r from-amber to-ember"
+        className="h-full bg-ink"
         initial={{ width: 0 }}
         animate={{ width: `${percent}%` }}
-        transition={{ duration: 1, ease: [0.2, 0.7, 0.2, 1] }}
+        transition={{ duration: 0.8, ease: [0.2, 0.7, 0.2, 1] }}
       />
     </div>
   );

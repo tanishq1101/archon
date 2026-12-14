@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 export function StatusPill({ status, className }) {
   const s = STATUS[status] || STATUS.todo;
   return (
-    <span className={cn("chip", s.ring, s.text, className)}>
-      <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
+    <span className={cn("inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider", s.text, className)}>
+      <span className={cn("h-2 w-2", s.dot, status === "in_progress" && "animate-pulse")} />
       {s.label}
     </span>
   );
@@ -13,19 +13,21 @@ export function StatusPill({ status, className }) {
 
 export function PhaseBadge({ phase }) {
   const p = PHASES[phase] || PHASES.draft;
-  return <span className={cn("chip", p.cls)}>{p.label}</span>;
+  return <span className={cn("chip uppercase tracking-wider", p.cls)}>{p.label}</span>;
 }
 
 export function RiskBadge({ risk }) {
   const r = RISK[risk] || RISK.medium;
-  return <span className={cn("chip", r.cls)}>{r.label} risk</span>;
+  return <span className={cn("chip uppercase", r.cls)}>{r.label}</span>;
 }
 
 export function LaneDot({ lane, withLabel = false }) {
   const l = LANES[lane] || LANES.build;
   return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-fog-3">
-      <span className="h-2 w-2 rounded-[3px]" style={{ background: l.color, boxShadow: `0 0 10px ${l.color}66` }} />
+    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
+      <span className="grid h-4 w-4 place-items-center text-[9px] font-semibold text-white" style={{ background: l.color }}>
+        {l.code}
+      </span>
       {withLabel && l.label}
     </span>
   );
@@ -34,9 +36,9 @@ export function LaneDot({ lane, withLabel = false }) {
 export function AgentTag({ agent, compact = false }) {
   const a = AGENTS[agent] || AGENTS["claude-code"];
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10.5px] text-fog-2">
-      <span className="grid h-3.5 w-3.5 place-items-center rounded-[4px] bg-white/10 text-[8px] font-bold text-fog">{a.short[0]}</span>
-      {compact ? a.short : a.label}
+    <span className="inline-flex items-center border border-line-strong font-mono text-[10.5px] text-ink-2">
+      <span className="bg-ink px-1 font-semibold text-paper-50">{a.short}</span>
+      {!compact && <span className="px-1.5">{a.label}</span>}
     </span>
   );
 }

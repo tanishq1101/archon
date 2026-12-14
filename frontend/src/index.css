@@ -4,37 +4,34 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    --grid: rgba(255, 255, 255, 0.035);
+    color-scheme: light;
   }
   * {
-    @apply border-white/[0.07];
+    @apply border-line;
   }
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-ink-950 font-sans text-fog;
-    font-feature-settings: "ss01", "cv11";
+    @apply bg-paper font-sans text-ink antialiased;
     overflow-x: hidden;
   }
   ::selection {
-    background: rgba(255, 106, 61, 0.35);
-    color: #fff;
+    background: #ffd2bb;
+    color: #151513;
   }
   :focus-visible {
-    outline: 2px solid #ff8f66;
+    outline: 2px solid #ff4f00;
     outline-offset: 2px;
-    border-radius: 6px;
   }
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1f2433;
-    border-radius: 999px;
-    border: 2px solid #05060a;
+    background: #c9c4b7;
+    border: 3px solid #ece9e1;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
@@ -42,100 +39,142 @@
 }
 
 @layer components {
-  .panel {
-    @apply rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-panel backdrop-blur-xl;
+  /* Surfaces */
+  .sheet {
+    @apply border border-line bg-paper-50;
   }
-  .panel-hover {
-    @apply transition-colors duration-300 hover:border-white/[0.14];
+  .sheet-head {
+    @apply flex items-center justify-between gap-3 border-b border-line px-4 py-2.5;
   }
   .label {
-    @apply font-mono text-[11px] uppercase tracking-[0.14em] text-fog-3;
+    @apply font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-ink-3;
   }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Type */
+  .cond {
+    font-stretch: 72%;
+  }
+  .semi {
+    font-stretch: 86%;
+  }
+  .wide {
+    font-stretch: 116%;
+  }
+  .display {
+    @apply font-extrabold uppercase leading-[0.86] tracking-[-0.012em];
+    font-stretch: 66%;
+  }
+  .title {
+    @apply font-bold leading-[0.95] tracking-[-0.01em];
+    font-stretch: 74%;
+  }
+
+  /* Buttons */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[3px] px-4 text-[13.5px] font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-primary {
-    @apply btn bg-gradient-to-b from-ember-soft to-ember text-ink-950 shadow-[0_1px_0_0_rgba(255,255,255,.35)_inset,0_8px_24px_-8px_rgba(255,106,61,.7)] hover:brightness-110 active:scale-[.98];
+    @apply btn bg-ink text-paper-50 hover:bg-ink-2 active:translate-y-px;
+  }
+  .btn-signal {
+    @apply btn bg-sig text-white hover:bg-sig-deep active:translate-y-px;
   }
   .btn-ghost {
-    @apply btn border border-white/[0.09] bg-white/[0.03] text-fog hover:border-white/[0.18] hover:bg-white/[0.06];
+    @apply btn border border-line-strong bg-transparent text-ink hover:border-ink hover:bg-paper-50;
   }
   .btn-quiet {
-    @apply btn px-3 text-fog-2 hover:bg-white/[0.05] hover:text-fog;
+    @apply btn px-3 text-ink-2 hover:bg-paper-200 hover:text-ink;
   }
   .btn-danger {
-    @apply btn border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20;
+    @apply btn border border-stop/40 text-stop hover:bg-stop-tint;
   }
+  .btn-sm {
+    @apply h-8 px-3 text-[12.5px];
+  }
+
+  /* Inputs */
   .field {
-    @apply w-full rounded-xl border border-white/[0.08] bg-ink-950/60 px-3.5 py-2.5 text-sm text-fog placeholder:text-fog-4 transition-colors focus:border-ember/60 focus:outline-none focus:ring-2 focus:ring-ember/15;
+    @apply w-full rounded-[3px] border border-line-strong bg-paper-50 px-3 py-2.5 text-sm text-ink transition-colors placeholder:text-ink-4 focus:border-ink focus:outline-none focus:ring-2 focus:ring-sig/20;
+  }
+  select.field {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-8;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23151513'/%3E%3C/svg%3E");
+    background-position: right 12px center;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] text-fog-2;
+    @apply inline-flex items-center gap-1.5 rounded-[2px] border border-line-strong px-1.5 py-0.5 font-mono text-[11px] text-ink-2;
   }
   .kbd {
-    @apply rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-fog-3;
+    @apply rounded-[2px] border border-b-2 border-line-strong bg-paper-50 px-1.5 font-mono text-[10px] leading-4 text-ink-3;
   }
-  .text-gradient {
-    @apply bg-gradient-to-r from-amber via-ember-soft to-ember bg-clip-text text-transparent;
+
+  /* Textures */
+  .grid-paper {
+    background-image: linear-gradient(rgba(21, 21, 19, 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(21, 21, 19, 0.055) 1px, transparent 1px);
+    background-size: 24px 24px;
   }
-  .bg-grid {
-    background-image: linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 56px 56px;
+  .grid-major {
+    background-image: linear-gradient(rgba(21, 21, 19, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(21, 21, 19, 0.07) 1px, transparent 1px),
+      linear-gradient(rgba(21, 21, 19, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(21, 21, 19, 0.035) 1px, transparent 1px);
+    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
   }
-  .bg-dots {
-    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-    background-size: 18px 18px;
+  .hatch {
+    background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 5px);
   }
-  .mask-fade-b {
-    mask-image: linear-gradient(to bottom, black 55%, transparent);
-  }
-  .mask-fade-x {
-    mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+  .ticks {
+    height: 7px;
+    background-image: repeating-linear-gradient(90deg, rgba(21, 21, 19, 0.4) 0 1px, transparent 1px 8px),
+      repeating-linear-gradient(90deg, rgba(21, 21, 19, 0.6) 0 1px, transparent 1px 80px);
+    background-size: 100% 4px, 100% 7px;
+    background-repeat: no-repeat;
+    background-position: bottom, bottom;
   }
   .skeleton {
-    @apply rounded-lg bg-[linear-gradient(90deg,rgba(255,255,255,.03),rgba(255,255,255,.08),rgba(255,255,255,.03))] bg-[length:200%_100%] animate-shimmer;
-  }
-  .noise::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.05;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    @apply animate-pulse bg-paper-200;
   }
 }
 
 /* Markdown rendered from model output */
 .prose-archon {
-  @apply text-[14.5px] leading-7 text-fog-2;
+  @apply text-[14.5px] leading-7 text-ink-2;
 }
 .prose-archon h1 {
-  @apply mb-2 mt-1 font-display text-3xl text-fog;
+  @apply mb-2 mt-1 text-3xl font-bold uppercase text-ink;
+  font-stretch: 70%;
 }
 .prose-archon h2 {
-  @apply mb-3 mt-8 flex items-center gap-2 border-b border-white/[0.06] pb-2 text-[13px] font-semibold uppercase tracking-[0.12em] text-fog;
+  @apply mb-3 mt-9 flex items-baseline gap-3 border-b border-ink pb-1.5 font-mono text-[11.5px] font-semibold uppercase tracking-[0.12em] text-ink;
+  counter-increment: section;
 }
 .prose-archon h2::before {
-  content: "";
-  @apply h-1.5 w-1.5 rounded-full bg-ember;
+  content: counter(section, decimal-leading-zero);
+  @apply text-sig;
+}
+.prose-archon {
+  counter-reset: section;
 }
 .prose-archon h3 {
-  @apply mb-2 mt-6 text-base font-semibold text-fog;
+  @apply mb-2 mt-6 text-base font-semibold text-ink;
 }
 .prose-archon p {
   @apply my-3;
 }
 .prose-archon ul {
-  @apply my-3 space-y-1.5 pl-5;
+  @apply my-3 space-y-1 pl-5;
   list-style: none;
 }
 .prose-archon ul > li {
   @apply relative;
 }
 .prose-archon ul > li::before {
-  content: "▸";
-  @apply absolute -left-4 text-[11px] leading-7 text-ember/70;
+  content: "";
+  @apply absolute -left-4 top-[0.72em] h-[5px] w-[5px] bg-ink;
 }
 .prose-archon ul.contains-task-list > li::before {
   content: none;
@@ -144,53 +183,50 @@
   @apply pl-0;
 }
 .prose-archon ol {
-  @apply my-3 list-decimal space-y-1.5 pl-5 marker:font-mono marker:text-fog-4;
+  @apply my-3 list-decimal space-y-1 pl-6 marker:font-mono marker:text-[12px] marker:text-ink-3;
 }
 .prose-archon input[type="checkbox"] {
-  @apply mr-2 translate-y-[2px] accent-ion;
+  @apply mr-2 translate-y-[2px] accent-ink;
 }
 .prose-archon strong {
-  @apply font-semibold text-fog;
-}
-.prose-archon em {
-  @apply text-fog;
+  @apply font-semibold text-ink;
 }
 .prose-archon a {
-  @apply text-ember-soft underline decoration-ember/30 underline-offset-4 hover:decoration-ember;
+  @apply text-ink underline decoration-sig decoration-2 underline-offset-4 hover:bg-sig-tint;
 }
 .prose-archon code {
-  @apply rounded-md border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[12.5px] text-amber;
+  @apply rounded-[2px] bg-paper-200 px-1 py-px font-mono text-[12.5px] text-ink;
 }
 .prose-archon pre {
-  @apply my-4 overflow-x-auto rounded-xl border border-white/[0.07] bg-ink-950 p-4 text-[12.5px] leading-6;
+  @apply my-4 overflow-x-auto border border-line bg-ink p-4 text-[12.5px] leading-6;
 }
 .prose-archon pre code {
-  @apply border-0 bg-transparent p-0 text-fog-2;
+  @apply bg-transparent p-0 text-paper-100;
 }
 .prose-archon blockquote {
-  @apply my-4 border-l-2 border-ember/50 pl-4 text-fog-3;
+  @apply my-4 border-l-[3px] border-sig pl-4 text-ink-3;
 }
 .prose-archon table {
   @apply my-4 w-full text-left text-sm;
 }
 .prose-archon th {
-  @apply border-b border-white/10 py-2 pr-4 font-medium text-fog;
+  @apply border-b border-ink py-2 pr-4 font-mono text-[11px] font-medium uppercase tracking-wider text-ink;
 }
 .prose-archon td {
-  @apply border-b border-white/[0.05] py-2 pr-4;
+  @apply border-b border-line py-2 pr-4;
 }
 .prose-archon hr {
-  @apply my-6 border-white/[0.06];
+  @apply my-6 border-line;
 }
 
 .caret::after {
   content: "";
   display: inline-block;
-  width: 7px;
+  width: 8px;
   height: 1.05em;
   margin-left: 2px;
   vertical-align: -2px;
-  background: #ff8f66;
+  background: #ff4f00;
   animation: blink 1s step-end infinite;
 }
 

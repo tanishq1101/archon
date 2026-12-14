@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Copy, Eye, PencilLine, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import { AGENTS, LANES, RISK, STATUSES } from "@/lib/constants";
+import { AGENTS, LANES, RISK, STATUS, STATUSES } from "@/lib/constants";
 import { unitPrompt } from "@/lib/graph";
 import Markdown from "@/components/common/Markdown";
 import Confirm from "@/components/common/Confirm";
@@ -33,9 +33,9 @@ function Select({ label, value, onChange, options }) {
   return (
     <label className="block">
       <span className="label mb-1.5 block">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="field py-2">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="field py-2 text-[13px]">
         {options.map(([v, l]) => (
-          <option key={v} value={v} className="bg-ink-900">
+          <option key={v} value={v}>
             {l}
           </option>
         ))}
@@ -127,27 +127,30 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
     <AnimatePresence>
       {open && (
         <>
-          <motion.div className="fixed inset-0 z-40 bg-ink-950/60 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <motion.div className="fixed inset-0 z-40 bg-ink/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.aside
             role="dialog"
             aria-label={creating ? "New unit" : `Unit ${unit.key}`}
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-white/[0.08] bg-ink-900 shadow-2xl"
+            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-ink bg-paper-50 shadow-[-8px_0_0_0_rgba(21,21,19,.08)]"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 300, damping: 34 }}
           >
-            <div className="flex items-center gap-3 border-b border-white/[0.06] px-6 py-4">
-              <span className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 font-mono text-xs text-fog-2">{creating ? "NEW" : unit.key}</span>
-              {!creating && <span className="font-mono text-xs text-fog-4">wave {unit.wave}</span>}
-              {!creating && unit.blocked_by?.length > 0 && <span className="chip text-fog-3">waiting on {unit.blocked_by.join(", ")}</span>}
-              <button onClick={onClose} className="btn-quiet ml-auto p-2" aria-label="Close">
+            <div className="flex items-stretch border-b border-ink">
+              <span className={cn("w-2 shrink-0", creating ? "bg-ink" : STATUS[form.status]?.bar)} />
+              <span className="flex items-center border-r border-ink px-4 py-3 font-mono text-[13px] font-semibold text-ink">{creating ? "NEW" : unit.key}</span>
+              <div className="flex min-w-0 flex-1 items-center gap-3 px-4">
+                {creating ? <span className="label">New flight strip</span> : <span className="label">Wave {unit.wave}</span>}
+                {!creating && unit.blocked_by?.length > 0 && <span className="chip truncate">waiting on {unit.blocked_by.join(", ")}</span>}
+              </div>
+              <button onClick={onClose} className="grid w-12 place-items-center border-l border-ink text-ink hover:bg-ink hover:text-paper-50" aria-label="Close">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
-              <input value={form.title} onChange={(e) => set("title")(e.target.value)} placeholder="Imperative title, e.g. Add CSV export endpoint" className="w-full bg-transparent text-xl font-semibold text-fog placeholder:text-fog-4 focus:outline-none" />
+              <input value={form.title} onChange={(e) => set("title")(e.target.value)} placeholder="Imperative title, e.g. Add CSV export endpoint" className="title w-full border-b border-line bg-transparent pb-2 text-[30px] text-ink placeholder:text-ink-4 focus:border-sig focus:outline-none" />
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {!creating && <Select label="Status" value={form.status} onChange={set("status")} options={STATUSES.map((s) => [s.id, s.label])} />}
@@ -172,27 +175,27 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
                         type="button"
                         onClick={() => toggleDep(o.key)}
                         title={o.title}
-                        className={cn("rounded-lg border px-2 py-1 font-mono text-[11px] transition-colors", on ? "border-ember/50 bg-ember/10 text-ember-soft" : "border-white/[0.08] text-fog-3 hover:text-fog")}
+                        className={cn("border px-2 py-1 font-mono text-[11px] transition-colors", on ? "border-ink bg-ink text-paper-50" : "border-line-strong text-ink-2 hover:border-ink hover:text-ink")}
                       >
                         {o.key}
                       </button>
                     );
                   })}
-                  {!others.length && <span className="text-xs text-fog-4">No other units yet.</span>}
+                  {!others.length && <span className="text-xs text-ink-3">No other units yet.</span>}
                 </div>
               </div>
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <span className="label">Agent brief</span>
-                  <button type="button" onClick={() => setEditBrief((v) => !v)} className="flex items-center gap-1 text-xs text-fog-3 hover:text-fog">
+                  <button type="button" onClick={() => setEditBrief((v) => !v)} className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-ink-2 hover:text-ink">
                     {editBrief ? <Eye className="h-3.5 w-3.5" /> : <PencilLine className="h-3.5 w-3.5" />} {editBrief ? "Preview" : "Edit"}
                   </button>
                 </div>
                 {editBrief ? (
                   <textarea value={form.brief} onChange={(e) => set("brief")(e.target.value)} rows={8} placeholder="Context, steps and constraints for the agent (Markdown)." className="field font-mono text-[12.5px] leading-6" />
                 ) : (
-                  <div className="rounded-xl border border-white/[0.06] bg-ink-950/50 px-4 py-1">
+                  <div className="border border-line bg-paper-100 px-4 py-1">
                     <Markdown>{form.brief || "_No brief yet._"}</Markdown>
                   </div>
                 )}
@@ -205,7 +208,7 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
               ].map(([k, label, ph]) => (
                 <label key={k} className="block">
                   <span className="label mb-1.5 block">
-                    {label} <span className="normal-case tracking-normal text-fog-4">· one per line</span>
+                    {label} <span className="normal-case tracking-normal text-ink-4">· one per line</span>
                   </span>
                   <textarea value={text[k]} onChange={(e) => setText((t) => ({ ...t, [k]: e.target.value }))} rows={3} placeholder={ph} className={cn("field leading-6", k !== "acceptance" && "font-mono text-[12.5px]")} />
                 </label>
@@ -213,10 +216,10 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
               <ErrorNote>{error}</ErrorNote>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] px-6 py-4">
+            <div className="flex flex-wrap items-center gap-2 border-t border-ink bg-paper-100 px-6 py-4">
               {!creating && (
                 <>
-                  <button onClick={() => setConfirm(true)} className="btn-quiet text-red-300/80 hover:text-red-300" aria-label="Delete unit">
+                  <button onClick={() => setConfirm(true)} className="btn-danger w-10 px-0" aria-label="Delete unit">
                     <Trash2 className="h-4 w-4" />
                   </button>
                   <button onClick={copyPrompt} className="btn-ghost">

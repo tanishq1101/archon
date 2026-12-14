@@ -27,7 +27,7 @@ import { download, formatTokens, slug } from "@/lib/format";
 import Markdown from "@/components/common/Markdown";
 import Confirm from "@/components/common/Confirm";
 import { AgentTag, PhaseBadge } from "@/components/common/Badges";
-import { Ring } from "@/components/common/Numbers";
+import { Meter } from "@/components/common/Numbers";
 import { EmptyState, ErrorNote, Spinner } from "@/components/common/States";
 import WorkGraph from "@/components/mission/WorkGraph";
 import Board from "@/components/mission/Board";
@@ -41,22 +41,22 @@ const STAGE_LABEL = { draft: "Intent", specced: "Spec", planned: "Graph", execut
 function Stepper({ phase }) {
   const idx = STAGES.indexOf(phase);
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto">
+    <ol className="flex overflow-x-auto border border-ink" aria-label="Mission phase">
       {STAGES.map((s, i) => (
-        <div key={s} className="flex items-center gap-1.5">
-          <span
-            className={cn(
-              "flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-wider",
-              i < idx ? "border-ion/30 text-ion" : i === idx ? "border-ember/50 bg-ember/10 text-ember-soft" : "border-white/[0.07] text-fog-4",
-            )}
-          >
-            {i < idx ? <Check className="h-3 w-3" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-            <span className={cn(i !== idx && "sr-only sm:not-sr-only")}>{STAGE_LABEL[s]}</span>
-          </span>
-          {i < STAGES.length - 1 && <span className={cn("h-px w-2.5 sm:w-4", i < idx ? "bg-ion/40" : "bg-white/10")} />}
-        </div>
+        <li
+          key={s}
+          aria-current={i === idx ? "step" : undefined}
+          className={cn(
+            "flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10.5px] uppercase tracking-wider",
+            i > 0 && "border-l border-ink",
+            i < idx ? "bg-paper-200 text-ink-2" : i === idx ? "bg-sig text-white" : "text-ink-4",
+          )}
+        >
+          {i < idx ? <Check className="h-3 w-3" /> : <span className="num">{i + 1}</span>}
+          <span className={cn(i !== idx && "sr-only sm:not-sr-only")}>{STAGE_LABEL[s]}</span>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -82,24 +82,26 @@ function SpecPanel({ mission, spec, onCompile, onSaveSpec, onPlan, planning, has
   }
 
   return (
-    <div className="panel overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] px-5 py-3">
-        <span className="label">Mission spec</span>
+    <div className="sheet">
+      <div className="sheet-head flex-wrap bg-paper-100">
+        <span className="label text-ink">Spec · {mission.title}</span>
         {spec.streaming && (
-          <span className="flex items-center gap-1.5 font-mono text-[11px] text-ember-soft">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ember" /> compiling
+          <span className="flex items-center gap-1.5 font-mono text-[11px] text-sig-deep">
+            <span className="h-2 w-2 animate-pulse bg-sig" /> compiling
           </span>
         )}
         <div className="ml-auto flex flex-wrap gap-1">
           {spec.streaming ? (
-            <button className="btn-quiet py-1.5 text-xs" onClick={spec.stop}>
+            <button className="btn-quiet btn-sm" onClick={spec.stop}>
               <Square className="h-3.5 w-3.5" /> Stop
             </button>
           ) : editing ? (
             <>
-              <button className="btn-quiet py-1.5 text-xs" onClick={() => setEditing(false)}>Cancel</button>
+              <button className="btn-quiet btn-sm" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
               <button
-                className="btn-primary py-1.5 text-xs"
+                className="btn-primary btn-sm"
                 onClick={async () => {
                   await onSaveSpec(draft);
                   setEditing(false);
@@ -110,13 +112,19 @@ function SpecPanel({ mission, spec, onCompile, onSaveSpec, onPlan, planning, has
             </>
           ) : (
             <>
-              <button className="btn-quiet py-1.5 text-xs" onClick={() => { setDraft(mission.spec); setEditing(true); }}>
+              <button
+                className="btn-quiet btn-sm"
+                onClick={() => {
+                  setDraft(mission.spec);
+                  setEditing(true);
+                }}
+              >
                 <PencilLine className="h-3.5 w-3.5" /> Edit
               </button>
-              <button className="btn-quiet py-1.5 text-xs" onClick={() => navigator.clipboard.writeText(mission.spec).then(() => toast.success("Spec copied"))}>
+              <button className="btn-quiet btn-sm" onClick={() => navigator.clipboard.writeText(mission.spec).then(() => toast.success("Spec copied"))}>
                 <Copy className="h-3.5 w-3.5" /> Copy
               </button>
-              <button className="btn-quiet py-1.5 text-xs" onClick={onCompile}>
+              <button className="btn-quiet btn-sm" onClick={onCompile}>
                 <RefreshCw className="h-3.5 w-3.5" /> Recompile
               </button>
             </>
@@ -125,16 +133,16 @@ function SpecPanel({ mission, spec, onCompile, onSaveSpec, onPlan, planning, has
       </div>
       <ErrorNote>{spec.error}</ErrorNote>
       {editing ? (
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-[520px] w-full resize-y bg-ink-950/40 p-6 font-mono text-[13px] leading-6 text-fog-2 focus:outline-none" />
+        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-[520px] w-full resize-y bg-paper-50 p-6 font-mono text-[13px] leading-6 text-ink focus:outline-none" />
       ) : (
-        <div className="px-6 py-4 md:px-8">
+        <div className="px-6 py-4 md:px-10 md:py-6">
           <Markdown streaming={spec.streaming}>{text}</Markdown>
         </div>
       )}
       {!spec.streaming && !editing && mission.spec && (
-        <div className="flex flex-col gap-3 border-t border-white/[0.06] bg-ink-950/40 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-fog-3">{hasUnits ? "Re-planning replaces the current work graph." : "Happy with the spec? Split it into agent-sized units."}</p>
-          <button className="btn-primary" disabled={planning} onClick={onPlan}>
+        <div className="flex flex-col gap-3 border-t border-ink bg-paper-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-2">{hasUnits ? "Re-planning replaces the current work graph." : "Happy with the spec? Split it into agent-sized units."}</p>
+          <button className="btn-signal" disabled={planning} onClick={onPlan}>
             {planning ? <Spinner /> : <Network className="h-4 w-4" />} {hasUnits ? "Re-plan work graph" : "Plan work graph"} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
@@ -147,29 +155,40 @@ function SideRail({ mission, units, criticalPath, onSelect }) {
   const p = mission.progress;
   const ready = units.filter((u) => u.ready);
   const over = p.est_tokens > mission.budget_tokens;
+  const budgetPct = Math.min(100, (p.est_tokens / (mission.budget_tokens || 1)) * 100);
   return (
     <aside className="space-y-4">
-      <div className="panel p-5">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <Ring percent={p.percent} size={64} />
-            <span className="absolute inset-0 grid place-items-center font-mono text-xs text-fog">{p.percent}%</span>
-          </div>
-          <div>
-            <div className="text-sm font-medium text-fog">{p.done} of {p.total} merged</div>
-            <div className="mt-0.5 text-xs text-fog-4">{p.running} running · {p.review} in review</div>
-          </div>
+      <div className="sheet">
+        <div className="sheet-head">
+          <span className="label text-ink">Progress</span>
+          <span className="label num">{p.done}/{p.total}</span>
         </div>
-        <div className="mt-5 border-t border-white/[0.05] pt-4">
-          <div className="mb-1.5 flex justify-between font-mono text-[11px] text-fog-3">
-            <span>Budget</span>
-            <span className={over ? "text-amber" : ""}>{formatTokens(p.est_tokens)} / {formatTokens(mission.budget_tokens)}</span>
+        <div className="p-4">
+          <div className="flex items-end justify-between">
+            <span className="display text-[56px] text-ink">
+              {p.percent}
+              <span className="text-[28px]">%</span>
+            </span>
+            <span className="pb-1 text-right font-mono text-[11px] leading-4 text-ink-3">
+              {p.running} running
+              <br />
+              {p.review} in review
+            </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
-            <motion.div className={cn("h-full rounded-full", over ? "bg-amber" : "bg-fog-3")} initial={{ width: 0 }} animate={{ width: `${Math.min(100, (p.est_tokens / (mission.budget_tokens || 1)) * 100)}%` }} />
+          <Meter percent={p.percent} cells={20} className="mt-3" />
+        </div>
+        <div className="border-t border-line p-4">
+          <div className="mb-1.5 flex justify-between font-mono text-[11px] text-ink-3">
+            <span>Budget</span>
+            <span className={over ? "font-semibold text-stop" : ""}>
+              {formatTokens(p.est_tokens)} / {formatTokens(mission.budget_tokens)}
+            </span>
+          </div>
+          <div className="h-2 bg-paper-200">
+            <motion.div className={cn("h-full", over ? "hatch bg-stop" : "bg-ink-3")} initial={{ width: 0 }} animate={{ width: `${budgetPct}%` }} />
           </div>
           {over && (
-            <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-4 text-amber">
+            <p className="mt-2 flex items-start gap-1.5 text-[11.5px] leading-4 text-stop">
               <TriangleAlert className="mt-px h-3 w-3 shrink-0" /> Plan estimate exceeds the mission budget.
             </p>
           )}
@@ -177,39 +196,44 @@ function SideRail({ mission, units, criticalPath, onSelect }) {
       </div>
 
       {criticalPath.length > 0 && (
-        <div className="panel p-5">
-          <div className="label mb-3">Critical path</div>
-          <div className="flex flex-wrap items-center gap-1">
-            {criticalPath.map((k, i) => (
-              <span key={k} className="flex items-center gap-1">
-                <button onClick={() => onSelect(units.find((u) => u.key === k))} className="rounded-md border border-ember/30 bg-ember/10 px-1.5 py-0.5 font-mono text-[11px] text-ember-soft hover:bg-ember/20">
-                  {k}
-                </button>
-                {i < criticalPath.length - 1 && <ArrowRight className="h-3 w-3 text-fog-4" />}
-              </span>
-            ))}
+        <div className="sheet">
+          <div className="sheet-head">
+            <span className="label text-ink">Critical path</span>
+            <span className="h-0.5 w-6 bg-sig" />
           </div>
-          <p className="mt-3 text-xs leading-5 text-fog-4">The longest chain by complexity. Delays here delay the mission.</p>
+          <div className="p-4">
+            <div className="flex flex-wrap items-center gap-1">
+              {criticalPath.map((k, i) => (
+                <span key={k} className="flex items-center gap-1">
+                  <button onClick={() => onSelect(units.find((u) => u.key === k))} className="border border-sig bg-sig-tint px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sig-deep hover:bg-sig hover:text-white">
+                    {k}
+                  </button>
+                  {i < criticalPath.length - 1 && <span className="h-px w-2 bg-sig" />}
+                </span>
+              ))}
+            </div>
+            <p className="mt-3 text-[12px] leading-5 text-ink-3">The longest chain by complexity. A delay here delays the mission.</p>
+          </div>
         </div>
       )}
 
-      <div className="panel p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="label">Ready to dispatch</span>
-          <span className="font-mono text-[11px] text-ion">{ready.length}</span>
+      <div className="sheet">
+        <div className="sheet-head">
+          <span className="label text-ink">Ready to dispatch</span>
+          <span className="font-mono text-[11px] font-semibold text-go">{ready.length}</span>
         </div>
-        <div className="space-y-2">
+        <div>
           {ready.slice(0, 6).map((u) => (
-            <div key={u.id} className="group flex items-center gap-2 rounded-lg border border-white/[0.06] bg-ink-950/40 px-2.5 py-2">
+            <div key={u.id} className="group flex items-center gap-2 border-b border-line py-2 pl-4 pr-2 last:border-b-0 hover:bg-paper">
               <button className="min-w-0 flex-1 text-left" onClick={() => onSelect(u)}>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-fog-3">{u.key}</span>
+                  <span className="font-mono text-[11px] font-semibold text-ink">{u.key}</span>
                   <AgentTag agent={u.agent} compact />
                 </div>
-                <div className="mt-1 truncate text-xs text-fog-2">{u.title}</div>
+                <div className="mt-0.5 truncate text-[12.5px] text-ink-2">{u.title}</div>
               </button>
               <button
-                className="rounded-md p-1.5 text-fog-4 hover:bg-white/5 hover:text-fog"
+                className="p-1.5 text-ink-3 hover:bg-paper-200 hover:text-ink"
                 title="Copy agent prompt"
                 aria-label={`Copy prompt for ${u.key}`}
                 onClick={() => navigator.clipboard.writeText(unitPrompt(u, mission)).then(() => toast.success(`${u.key} prompt copied`))}
@@ -218,14 +242,14 @@ function SideRail({ mission, units, criticalPath, onSelect }) {
               </button>
             </div>
           ))}
-          {!ready.length && <p className="text-xs text-fog-4">{units.length ? "Nothing unblocked right now." : "Plan the graph to see dispatchable units."}</p>}
+          {!ready.length && <p className="px-4 py-3 text-[12px] text-ink-3">{units.length ? "Nothing unblocked right now." : "Plan the graph to see dispatchable units."}</p>}
         </div>
       </div>
 
-      <div className="panel p-5 text-xs leading-5 text-fog-3">
+      <div className="sheet p-4">
         <div className="label mb-2">Autonomy</div>
-        <div className="text-sm text-fog">{AUTONOMY.find((a) => a.id === mission.autonomy)?.label}</div>
-        <p className="mt-1">{AUTONOMY.find((a) => a.id === mission.autonomy)?.hint}</p>
+        <div className="text-[14px] font-semibold text-ink">{AUTONOMY.find((a) => a.id === mission.autonomy)?.label}</div>
+        <p className="mt-1 text-[12px] leading-5 text-ink-3">{AUTONOMY.find((a) => a.id === mission.autonomy)?.hint}</p>
       </div>
     </aside>
   );
@@ -356,64 +380,77 @@ export default function MissionDetail() {
 
   return (
     <div>
-      <Link to="/app/missions" className="mb-5 inline-flex items-center gap-1.5 text-xs text-fog-4 hover:text-fog-2">
+      <Link to="/app/missions" className="mb-4 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-3 hover:text-ink">
         <ArrowLeft className="h-3.5 w-3.5" /> Missions
       </Link>
 
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-5 border-b border-ink pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            {editingTitle ? (
-              <input
-                autoFocus
-                defaultValue={mission.title}
-                onBlur={(e) => saveTitle(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className="min-w-0 bg-transparent text-[28px] font-semibold tracking-tight text-fog focus:outline-none"
-              />
-            ) : (
-              <h1 className="cursor-text text-[28px] font-semibold tracking-tight text-fog" onDoubleClick={() => setEditingTitle(true)} title="Double-click to rename">
-                {mission.title}
-              </h1>
-            )}
+          <div className="mb-3 flex flex-wrap items-center gap-3">
             <PhaseBadge phase={mission.phase} />
+            <span className="label">Mission · {units.length} units</span>
           </div>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-fog-3">{mission.description || mission.intent}</p>
+          {editingTitle ? (
+            <input
+              autoFocus
+              defaultValue={mission.title}
+              onBlur={(e) => saveTitle(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="title w-full min-w-0 border-b-2 border-sig bg-transparent text-[40px] text-ink focus:outline-none md:text-[52px]"
+            />
+          ) : (
+            <h1 className="title cursor-text text-[40px] text-ink md:text-[52px]" onDoubleClick={() => setEditingTitle(true)} title="Double-click to rename">
+              {mission.title}
+            </h1>
+          )}
+          <p className="mt-3 max-w-3xl text-[15px] leading-6 text-ink-2">{mission.description || mission.intent}</p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {mission.stack.map((s) => (
-              <span key={s} className="chip">{s}</span>
+              <span key={s} className="chip">
+                {s}
+              </span>
             ))}
-            {mission.repo && <span className="chip font-mono">{mission.repo}</span>}
+            {mission.repo && <span className="chip">{mission.repo}</span>}
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           <button className="btn-ghost" onClick={exportHandoff} disabled={!mission.spec}>
             <Download className="h-4 w-4" /> Export handoff
           </button>
-          <button className="btn-quiet" onClick={() => setConfirmDelete(true)} aria-label="Delete mission">
+          <button className="btn-danger w-10 px-0" onClick={() => setConfirmDelete(true)} aria-label="Delete mission">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-4 border-b border-white/[0.06] pb-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-1">
-          {tabs.map(([k, label, Icon]) => (
-            <button key={k} onClick={() => setTab(k)} className={cn("relative flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px]", tab === k ? "text-fog" : "text-fog-4 hover:text-fog-2")}>
-              {tab === k && <motion.span layoutId="mission-tab" className="absolute inset-0 rounded-lg bg-white/[0.07]" />}
-              <Icon className="relative h-3.5 w-3.5" />
-              <span className="relative">{label}</span>
-              {k !== "spec" && units.length > 0 && <span className="relative font-mono text-[10px] text-fog-4">{units.length}</span>}
+      <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex border border-ink" role="tablist">
+          {tabs.map(([k, label, Icon], i) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-[13px] font-semibold transition-colors md:flex-none md:px-4",
+                i > 0 && "border-l border-ink",
+                tab === k ? "bg-ink text-paper-50" : "text-ink-2 hover:bg-paper-200",
+              )}
+            >
+              <Icon className={cn("h-3.5 w-3.5", tab === k && "text-sig")} />
+              <span className="sm:hidden">{k === "graph" ? "Graph" : label}</span>
+              <span className="hidden sm:inline">{label}</span>
+              {k !== "spec" && units.length > 0 && <span className={cn("font-mono text-[10.5px]", tab === k ? "text-paper-300" : "text-ink-4")}>{units.length}</span>}
             </button>
           ))}
         </div>
         <Stepper phase={mission.phase} />
       </div>
 
-      <div className={cn("mt-6 grid gap-6", tab !== "spec" && units.length && "xl:grid-cols-[1fr_300px]")}>
+      <div className={cn("mt-5 grid gap-6", tab !== "spec" && units.length && "xl:grid-cols-[minmax(0,1fr)_300px]")}>
         <div className="min-w-0">
           <AnimatePresence mode="wait">
-            <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
               {tab === "spec" && (
                 <SpecPanel mission={mission} spec={spec} onCompile={compile} onSaveSpec={saveSpec} onPlan={plan} planning={planning} hasUnits={units.length > 0} />
               )}
@@ -436,12 +473,12 @@ export default function MissionDetail() {
                 />
               )}
               {tab !== "spec" && units.length > 0 && (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-fog-4">
-                      {tab === "graph" ? "Hover a unit to trace its dependencies. Click to open it." : "Drag units between columns. Locked units are waiting on dependencies."}
+                    <p className="font-mono text-[11.5px] text-ink-3">
+                      {tab === "graph" ? "Hover a strip to trace its dependencies. Click to open it." : "Drag strips between bays. Locked strips are waiting on dependencies."}
                     </p>
-                    <button className="btn-ghost py-1.5 text-xs" onClick={() => setDrawer({ open: true, unit: null })}>
+                    <button className="btn-ghost btn-sm" onClick={() => setDrawer({ open: true, unit: null })}>
                       <Plus className="h-3.5 w-3.5" /> Add unit
                     </button>
                   </div>

@@ -28,21 +28,28 @@ const CONTENT = {
 export default function Legal({ kind }) {
   const page = CONTENT[kind];
   return (
-    <div className="min-h-screen bg-ink-950">
-      <header className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
-        <Logo />
-        <Link to="/" className="btn-quiet">Home</Link>
+    <div className="min-h-screen bg-paper">
+      <header className="border-b border-ink">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
+          <Link to="/" aria-label="Archon home">
+            <Logo />
+          </Link>
+          <Link to="/" className="btn-ghost btn-sm">
+            Home
+          </Link>
+        </div>
       </header>
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-10">
-        <p className="label mb-3">Legal</p>
-        <h1 className="text-4xl font-semibold tracking-tight text-fog">{page.title}</h1>
-        <div className="mt-12 space-y-10">
+      <main className="mx-auto max-w-4xl px-6 pb-24 pt-12">
+        <p className="label mb-3">Legal · {kind === "privacy" ? "Doc L-01" : "Doc L-02"}</p>
+        <h1 className="display text-[56px] text-ink md:text-[84px]">{page.title}</h1>
+        <div className="sheet mt-10">
           {page.sections.map(([h, body], i) => (
-            <section key={h} className="grid gap-3 md:grid-cols-[180px_1fr]">
-              <h2 className="font-mono text-xs uppercase tracking-widest text-fog-3">
-                {String(i + 1).padStart(2, "0")} · {h}
+            <section key={h} className="grid border-b border-line last:border-b-0 md:grid-cols-[240px_1fr]">
+              <h2 className="flex gap-3 border-line px-5 pb-1 pt-5 font-mono text-[11.5px] font-semibold uppercase tracking-wider text-ink md:border-r md:pb-5">
+                <span className="text-sig">{String(i + 1).padStart(2, "0")}</span>
+                {h}
               </h2>
-              <p className="text-[15px] leading-7 text-fog-2">{body}</p>
+              <p className="px-5 pb-5 pt-2 text-[15px] leading-7 text-ink-2 md:pt-5">{body}</p>
             </section>
           ))}
         </div>

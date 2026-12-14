@@ -1,271 +1,371 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Grid, Lightformer } from "@react-three/drei";
-import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
+import { Billboard, Edges, Line } from "@react-three/drei";
 import * as THREE from "three";
 import { CoreFallback } from "@/components/three/CoreFallback";
 
 /*
- * "The Archon Core": a faceted core (the spec) with agents on orbits around it.
- * Beams carry packets of work from each agent back to the core. The panels of
- * the shell breathe open so the light inside leaks through the seams.
+ * "Dispatch table": a scale model of a mission executing.
+ * Units are flight strips on wave plates. Each one queues, runs, goes to review
+ * and merges once its dependencies have merged; packets run along the wires;
+ * the boom gate at the end lifts when every unit is merged. Then it resets.
  */
 
-const RINGS = [
-  { r: 2.35, tilt: [1.18, 0.0, 0.32], speed: 0.34, nodes: 3, color: "#FF6A3D" },
-  { r: 3.05, tilt: [1.78, 0.42, -0.5], speed: -0.21, nodes: 3, color: "#5EE6D0" },
-  { r: 3.8, tilt: [0.86, -0.3, 1.02], speed: 0.15, nodes: 2, color: "#7AA2FF" },
+const INK = "#151513";
+const PAPER = "#F7F5F0";
+const PLATE = "#E3DFD5";
+const C = { queued: new THREE.Color("#B9B5AA"), run: new THREE.Color("#FF4F00"), review: new THREE.Color("#E5A900"), done: new THREE.Color("#1E7A4C") };
+
+const WAVE_X = [-4.3, 0, 4.3];
+const STRIP = { len: 2.7, w: 0.86, h: 0.3 };
+const GATE_X = 8.1;
+
+const UNITS = [
+  { key: "U1", title: "DATA MODEL", wave: 0, z: -1.25, deps: [], run: 2.2 },
+  { key: "U2", title: "API CONTRACT", wave: 0, z: 0, deps: [], run: 1.6 },
+  { key: "U8", title: "AUTH ADR", wave: 0, z: 1.25, deps: [], run: 1.2 },
+  { key: "U9", title: "CI PIPELINE", wave: 1, z: -1.875, deps: ["U1"], run: 1.4 },
+  { key: "U4", title: "CRUD ROUTES", wave: 1, z: -0.625, deps: ["U1", "U2"], run: 2.4 },
+  { key: "U3", title: "AUTH MIDDLEWARE", wave: 1, z: 0.625, deps: ["U2", "U8"], run: 1.8 },
+  { key: "U5", title: "CORE SCREENS", wave: 1, z: 1.875, deps: ["U2"], run: 2.0 },
+  { key: "U6", title: "WIRE UI TO API", wave: 2, z: -0.625, deps: ["U4", "U5"], run: 2.2 },
+  { key: "U7", title: "LOGGING", wave: 2, z: 0.625, deps: ["U3"], run: 1.2 },
 ];
-const NODE_COUNT = RINGS.reduce((n, r) => n + r.nodes, 0);
+const CRITICAL = new Set(["U1>U4", "U4>U6", "U6>gate"]);
+const REVIEW = 0.7;
+
+// Schedule: a unit starts once every dependency has merged.
+const byKey = Object.fromEntries(UNITS.map((u) => [u.key, u]));
+UNITS.forEach((u, i) => {
+  u.x = WAVE_X[u.wave];
+  u.start = u.deps.length ? Math.max(...u.deps.map((d) => byKey[d].end)) + 0.35 : 0.5 + i * 0.25;
+  u.end = u.start + u.run + REVIEW;
+});
+const ALL_DONE = Math.max(...UNITS.map((u) => u.end)) + 0.3;
+const PERIOD = ALL_DONE + 3.2;
+
+function phaseAt(u, t) {
+  if (t < u.start) return { s: "queued", p: 0 };
+  if (t < u.start + u.run) return { s: "run", p: (t - u.start) / u.run };
+  if (t < u.end) return { s: "review", p: (t - u.start - u.run) / REVIEW };
+  return { s: "done", p: 1 };
+}
 
 const mouse = { x: 0, y: 0 };
 
-function FacetedShell({ intensity }) {
-  const mesh = useRef();
-  const { geometry, base, centroids } = useMemo(() => {
-    const g = new THREE.IcosahedronGeometry(1.25, 1); // already non-indexed
-    const pos = g.attributes.position;
-    const base = new Float32Array(pos.array);
-    const centroids = new Float32Array(pos.array.length);
-    for (let i = 0; i < pos.count; i += 3) {
-      for (let axis = 0; axis < 3; axis++) {
-        const c = (base[i * 3 + axis] + base[(i + 1) * 3 + axis] + base[(i + 2) * 3 + axis]) / 3;
-        for (let k = 0; k < 3; k++) centroids[(i + k) * 3 + axis] = c;
-      }
-    }
-    g.computeVertexNormals();
-    return { geometry: g, base, centroids };
-  }, []);
+function labelTexture(key, title) {
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = 128;
+  const g = c.getContext("2d");
+  g.textBaseline = "middle";
+  g.fillStyle = INK;
+  g.font = '600 54px "IBM Plex Mono", ui-monospace, monospace';
+  g.fillText(key, 96, 66);
+  g.font = '500 36px "IBM Plex Mono", ui-monospace, monospace';
+  g.fillStyle = "#3B3A35";
+  g.fillText(title.slice(0, 15), 214, 68);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
-  useFrame((state, dt) => {
-    const t = state.clock.elapsedTime;
-    const open = 0.08 + (Math.sin(t * 0.9) * 0.5 + 0.5) * 0.16 * intensity.current;
-    const arr = geometry.attributes.position.array;
-    for (let i = 0; i < arr.length; i++) {
-      const c = centroids[i];
-      arr[i] = c * (1 + open) + (base[i] - c) * 0.72;
-    }
-    geometry.attributes.position.needsUpdate = true;
-    mesh.current.rotation.y += dt * 0.16;
-    mesh.current.rotation.x = Math.sin(t * 0.27) * 0.25;
+function Strip({ u, clock }) {
+  const lift = useRef();
+  const stripe = useRef();
+  const bar = useRef();
+  const barMat = useRef();
+  const tex = useMemo(() => labelTexture(u.key, u.title), [u]);
+  const col = useMemo(() => new THREE.Color(), []);
+
+  useFrame((_, dt) => {
+    const { s, p } = phaseAt(u, clock.current);
+    const targetY = s === "run" ? 0.16 : s === "review" ? 0.08 : 0;
+    lift.current.position.y = THREE.MathUtils.damp(lift.current.position.y, targetY, 8, dt);
+    col.copy(s === "queued" ? C.queued : s === "run" ? C.run : s === "review" ? C.review : C.done);
+    const k = Math.min(1, dt * 10);
+    stripe.current.color.lerp(col, k);
+    barMat.current.color.lerp(col, k);
+    const full = STRIP.len - 0.5;
+    const w = s === "queued" ? 0.001 : s === "run" ? p * full : full;
+    bar.current.scale.x = THREE.MathUtils.damp(bar.current.scale.x, Math.max(0.001, w), 10, dt);
+    bar.current.position.x = -STRIP.len / 2 + 0.36 + bar.current.scale.x / 2;
   });
 
   return (
-    <mesh ref={mesh} geometry={geometry}>
-      <meshStandardMaterial color="#1A1F2B" metalness={0.92} roughness={0.22} flatShading side={THREE.DoubleSide} envMapIntensity={1.4} />
+    <group position={[u.x, 0.06, u.z]}>
+      <group ref={lift}>
+        <mesh castShadow receiveShadow position={[0, STRIP.h / 2, 0]}>
+          <boxGeometry args={[STRIP.len, STRIP.h, STRIP.w]} />
+          <meshStandardMaterial color={PAPER} roughness={1} />
+          <Edges color={INK} />
+        </mesh>
+        <mesh position={[-STRIP.len / 2 + 0.13, STRIP.h / 2 + 0.01, 0]}>
+          <boxGeometry args={[0.22, STRIP.h + 0.02, STRIP.w + 0.004]} />
+          <meshStandardMaterial ref={stripe} color={C.queued} roughness={1} />
+        </mesh>
+        <mesh position={[0.06, STRIP.h + 0.002, -0.08]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[STRIP.len - 0.3, (STRIP.len - 0.3) / 5]} />
+          <meshBasicMaterial map={tex} transparent toneMapped={false} />
+        </mesh>
+        <mesh ref={bar} position={[0, STRIP.h + 0.004, 0.26]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[1, 0.09]} />
+          <meshBasicMaterial ref={barMat} color={C.queued} toneMapped={false} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function wirePoints(a, b, lane) {
+  const x1 = a.x + STRIP.len / 2;
+  const x2 = b.x - STRIP.len / 2;
+  const mid = (x1 + x2) / 2 + lane * 0.18;
+  const y = 0.1;
+  return [
+    [x1, y, a.z],
+    [mid, y, a.z],
+    [mid, y, b.z],
+    [x2, y, b.z],
+  ].map((p) => new THREE.Vector3(...p));
+}
+
+function Wires({ clock }) {
+  const wires = useMemo(() => {
+    const out = [];
+    UNITS.forEach((b) =>
+      b.deps.forEach((d, i) => {
+        const a = byKey[d];
+        out.push({ id: `${d}>${b.key}`, a, b, pts: wirePoints(a, b, i - (b.deps.length - 1) / 2) });
+      }),
+    );
+    // The final wave feeds the gate.
+    const gate = { x: GATE_X + STRIP.len / 2 - 0.35, z: 0, start: ALL_DONE };
+    UNITS.filter((u) => u.wave === 2).forEach((a, i) => {
+      out.push({ id: `${a.key}>gate`, a, b: gate, pts: wirePoints(a, gate, i ? 0.6 : -0.6) });
+    });
+    return out.map((w) => {
+      const curve = new THREE.CurvePath();
+      for (let i = 0; i < w.pts.length - 1; i++) curve.add(new THREE.LineCurve3(w.pts[i], w.pts[i + 1]));
+      return { ...w, crit: CRITICAL.has(w.id), curve };
+    });
+  }, []);
+  const packets = useRef([]);
+
+  useFrame(() => {
+    const t = clock.current;
+    wires.forEach((w, i) => {
+      const m = packets.current[i];
+      if (!m) return;
+      const flowing = t >= w.a.end && t < w.b.start + 0.25;
+      m.visible = flowing;
+      if (flowing) m.position.copy(w.curve.getPointAt(((t - w.a.end) * 1.1 + i * 0.17) % 1));
+    });
+  });
+
+  return (
+    <group>
+      {wires.map((w, i) => (
+        <group key={w.id}>
+          <Line points={w.pts} color={w.crit ? "#FF4F00" : INK} lineWidth={w.crit ? 2.6 : 1.1} dashed={!w.crit} dashSize={0.12} gapSize={0.08} />
+          <mesh ref={(m) => (packets.current[i] = m)} visible={false}>
+            <boxGeometry args={[0.15, 0.15, 0.15]} />
+            <meshBasicMaterial color={w.crit ? "#FF4F00" : INK} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function plateLabelTexture(text) {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 128;
+  const g = c.getContext("2d");
+  g.textBaseline = "middle";
+  g.fillStyle = "#3B3A35";
+  g.font = '600 70px "IBM Plex Mono", ui-monospace, monospace';
+  if ("letterSpacing" in g) g.letterSpacing = "4px";
+  g.fillText(text.toUpperCase(), 8, 68);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// A boxed tag, like the label on a piece of equipment.
+function tagTexture(text) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 96;
+  const g = c.getContext("2d");
+  g.fillStyle = "#F7F5F0";
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.strokeRect(3, 3, c.width - 6, c.height - 6);
+  g.fillStyle = INK;
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  g.font = '700 50px "IBM Plex Mono", ui-monospace, monospace';
+  if ("letterSpacing" in g) g.letterSpacing = "5px";
+  g.fillText(text.toUpperCase(), c.width / 2 + 3, c.height / 2 + 3);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function Tag({ text, position, width = 2.4 }) {
+  const tex = useMemo(() => tagTexture(text), [text]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  return (
+    <Billboard position={position}>
+      <mesh>
+        <planeGeometry args={[width, width * (96 / 512)]} />
+        <meshBasicMaterial map={tex} toneMapped={false} />
+      </mesh>
+    </Billboard>
+  );
+}
+
+// Printed on the table in front of each wave. Canvas textures instead of drei <Html>,
+// whose first portal root rendered empty under React 19.
+function PlateLabel({ text, z }) {
+  const tex = useMemo(() => plateLabelTexture(text), [text]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  const w = STRIP.len + 0.2;
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.062, z]}>
+      <planeGeometry args={[w, w * (128 / 1024)]} />
+      <meshBasicMaterial map={tex} transparent toneMapped={false} />
     </mesh>
   );
 }
 
-function Core({ intensity }) {
-  const inner = useRef();
-  const wire = useRef();
-  const halo = useRef();
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.62, 1)), []);
-
-  useFrame((state, dt) => {
-    const t = state.clock.elapsedTime;
-    inner.current.scale.setScalar(1 + Math.sin(t * 2.1) * 0.07);
-    wire.current.rotation.y -= dt * 0.09;
-    wire.current.rotation.z += dt * 0.04;
-    halo.current.rotation.z += dt * 0.25;
-  });
-
-  return (
-    <group>
-      <mesh ref={inner}>
-        <icosahedronGeometry args={[0.62, 4]} />
-        <meshBasicMaterial color={new THREE.Color(2.4, 1.15, 0.45)} toneMapped={false} />
-      </mesh>
-      <pointLight color="#FF7A45" intensity={38} distance={9} decay={2} />
-      <FacetedShell intensity={intensity} />
-      <lineSegments ref={wire} geometry={edges}>
-        <lineBasicMaterial color="#FF8F66" transparent opacity={0.32} />
-      </lineSegments>
-      <mesh ref={halo} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1.95, 0.006, 6, 160]} />
-        <meshBasicMaterial color="#FFB547" transparent opacity={0.5} toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
-
-function Orbits() {
-  const nodes = useRef([]);
-  const beams = useRef();
-  const packets = useRef();
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const tmp = useMemo(() => new THREE.Vector3(), []);
-  const eulers = useMemo(() => RINGS.map((r) => new THREE.Euler(...r.tilt)), []);
-  const beamGeometry = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NODE_COUNT * 6), 3));
-    const colors = new Float32Array(NODE_COUNT * 6);
-    let i = 0;
-    RINGS.forEach((ring) => {
-      const c = new THREE.Color(ring.color);
-      for (let n = 0; n < ring.nodes; n++, i++) {
-        colors.set([0.9, 0.5, 0.3, c.r, c.g, c.b], i * 6);
-      }
-    });
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return g;
-  }, []);
-  const packetColors = useMemo(() => {
-    const out = [];
-    RINGS.forEach((ring) => {
-      for (let n = 0; n < ring.nodes; n++) out.push(new THREE.Color(ring.color).multiplyScalar(2.2));
-    });
-    return out;
-  }, []);
-
-  useEffect(() => {
-    packetColors.forEach((c, i) => packets.current.setColorAt(i, c));
-    packets.current.instanceColor.needsUpdate = true;
-  }, [packetColors]);
-
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    const pos = beamGeometry.attributes.position.array;
-    let i = 0;
-    RINGS.forEach((ring, ri) => {
-      for (let n = 0; n < ring.nodes; n++, i++) {
-        const a = t * ring.speed + (n * Math.PI * 2) / ring.nodes + ri;
-        tmp.set(Math.cos(a) * ring.r, Math.sin(a) * ring.r, 0).applyEuler(eulers[ri]);
-        const node = nodes.current[i];
-        if (node) {
-          node.position.copy(tmp);
-          node.rotation.x = t * 1.3 + i;
-          node.rotation.y = t * 0.9 + i;
-        }
-        pos.set([0, 0, 0, tmp.x, tmp.y, tmp.z], i * 6);
-        const f = (t * 0.45 + i * 0.37) % 1;
-        dummy.position.copy(tmp).multiplyScalar(1 - f);
-        dummy.scale.setScalar(0.05 + Math.sin(f * Math.PI) * 0.05);
-        dummy.updateMatrix();
-        packets.current.setMatrixAt(i, dummy.matrix);
-      }
-    });
-    beamGeometry.attributes.position.needsUpdate = true;
-    packets.current.instanceMatrix.needsUpdate = true;
-  });
-
-  let idx = 0;
-  return (
-    <group>
-      {RINGS.map((ring, ri) => (
-        <mesh key={ri} rotation={ring.tilt}>
-          <torusGeometry args={[ring.r, 0.005, 6, 240]} />
-          <meshBasicMaterial color={ring.color} transparent opacity={0.28} />
+function Plates() {
+  const rows = [3, 4, 2];
+  return WAVE_X.map((x, i) => {
+    const depth = rows[i] * 1.25 + 0.55;
+    return (
+      <group key={x} position={[x, 0, 0]}>
+        <mesh receiveShadow position={[0, 0.03, 0.22]}>
+          <boxGeometry args={[STRIP.len + 0.5, 0.06, depth + 0.44]} />
+          <meshStandardMaterial color={PLATE} roughness={1} />
+          <Edges color="#8E8A80" />
         </mesh>
-      ))}
-      {RINGS.flatMap((ring) =>
-        Array.from({ length: ring.nodes }, () => {
-          const i = idx++;
-          return (
-            <mesh key={i} ref={(el) => (nodes.current[i] = el)}>
-              <octahedronGeometry args={[0.13, 0]} />
-              <meshBasicMaterial color={new THREE.Color(ring.color).multiplyScalar(1.8)} toneMapped={false} />
-            </mesh>
-          );
-        }),
-      )}
-      <lineSegments ref={beams} geometry={beamGeometry}>
-        <lineBasicMaterial vertexColors transparent opacity={0.22} blending={THREE.AdditiveBlending} depthWrite={false} />
-      </lineSegments>
-      <instancedMesh ref={packets} args={[undefined, undefined, NODE_COUNT]}>
-        <sphereGeometry args={[1, 10, 10]} />
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
+        <PlateLabel text={`Wave ${i + 1} · ${rows[i]} parallel`} z={depth / 2 + 0.2} />
+      </group>
+    );
+  });
+}
+
+function Gate({ clock }) {
+  const arm = useRef();
+  const lamp = useRef();
+  const off = useMemo(() => new THREE.Color("#B9B5AA"), []);
+  useFrame((_, dt) => {
+    const open = clock.current >= ALL_DONE;
+    arm.current.rotation.x = THREE.MathUtils.damp(arm.current.rotation.x, open ? -1.3 : 0, 4, dt);
+    lamp.current.color.lerp(open ? C.done : off, Math.min(1, dt * 8));
+  });
+  return (
+    <group position={[GATE_X, 0, 0]}>
+      <mesh castShadow position={[0, 0.55, -1.9]}>
+        <boxGeometry args={[0.34, 1.1, 0.34]} />
+        <meshStandardMaterial color={INK} roughness={1} />
+      </mesh>
+      <mesh castShadow position={[0, 0.3, 1.9]}>
+        <boxGeometry args={[0.2, 0.6, 0.2]} />
+        <meshStandardMaterial color={INK} roughness={1} />
+      </mesh>
+      <mesh position={[0, 1.18, -1.9]}>
+        <boxGeometry args={[0.3, 0.16, 0.3]} />
+        <meshBasicMaterial ref={lamp} color={off} toneMapped={false} />
+      </mesh>
+      {/* Boom arm pivots on the tall post. */}
+      <group ref={arm} position={[0, 0.85, -1.9]}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <mesh key={i} castShadow position={[0, 0, 0.25 + i * 0.47]}>
+            <boxGeometry args={[0.12, 0.12, 0.47]} />
+            <meshStandardMaterial color={i % 2 ? PAPER : "#FF4F00"} roughness={1} />
+          </mesh>
+        ))}
+      </group>
+      <Tag text="Review gate" position={[0.3, 1.75, -1.9]} />
     </group>
   );
 }
 
-function Starfield({ count = 1600 }) {
-  const ref = useRef();
-  const geometry = useMemo(() => {
-    const p = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const r = 7 + Math.random() * 12;
-      const th = Math.random() * Math.PI * 2;
-      const ph = Math.acos(2 * Math.random() - 1);
-      p.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.6, r * Math.sin(ph) * Math.sin(th)], i * 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-    return g;
-  }, [count]);
-  useFrame((_, dt) => {
-    ref.current.rotation.y += dt * 0.012;
-  });
-  return (
-    <points ref={ref} geometry={geometry}>
-      <pointsMaterial size={0.035} color="#AEB6C8" transparent opacity={0.65} sizeAttenuation depthWrite={false} />
-    </points>
-  );
-}
+const UP = new THREE.Vector3(0, 1, 0);
 
-function Rig({ offsetX }) {
-  const { camera } = useThree();
+function Rig({ wide }) {
+  const { camera, size } = useThree();
+  const base = useMemo(() => new THREE.Vector3(-1, 1.1, 1.25).normalize(), []);
+  const v = useMemo(() => ({ dir: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3(), target: new THREE.Vector3() }), []);
+  const look = useRef({ x: 0, y: 0 });
   useFrame((_, dt) => {
-    const scroll = Math.min(window.scrollY / window.innerHeight, 1.2);
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, mouse.x * 0.9, 2.2, dt);
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, 0.7 + mouse.y * 0.55 + scroll * 1.4, 2.2, dt);
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, 9.5 + scroll * 3, 2.2, dt);
-    camera.lookAt(offsetX * 0.35, 0, 0);
+    // Fit the model, then slide it right (desktop) or down (mobile) in screen space.
+    const span = 15.5;
+    const zoom = wide ? Math.min(size.width * 0.58, size.height * 1.3) / span : (size.width * 1.04) / span;
+    camera.zoom = THREE.MathUtils.damp(camera.zoom, zoom, 6, dt);
+    camera.updateProjectionMatrix();
+    look.current.x = THREE.MathUtils.damp(look.current.x, mouse.x, 2.5, dt);
+    look.current.y = THREE.MathUtils.damp(look.current.y, mouse.y, 2.5, dt);
+    v.dir.copy(base).applyAxisAngle(UP, look.current.x * 0.08);
+    v.dir.y += look.current.y * 0.05;
+    v.dir.normalize();
+    v.right.crossVectors(UP, v.dir).normalize();
+    v.up.crossVectors(v.dir, v.right).normalize();
+    const halfW = size.width / 2 / camera.zoom;
+    const halfH = size.height / 2 / camera.zoom;
+    // Moving the target left shows the model on the right, and vice versa.
+    const sx = wide ? -0.44 * halfW : 0;
+    const sy = wide ? 0.16 * halfH : 0.42 * halfH;
+    v.target.set(0, 0, 0).addScaledVector(v.right, sx).addScaledVector(v.up, sy);
+    camera.position.copy(v.target).addScaledVector(v.dir, 40);
+    camera.up.copy(UP);
+    camera.lookAt(v.target);
   });
   return null;
 }
 
-function Scene() {
+function Scene({ reduced }) {
   const { viewport } = useThree();
-  const wide = viewport.aspect > 1.15;
-  const offsetX = wide ? Math.min(3.6, viewport.width * 0.25) : 0;
-  const group = useRef();
-  const intensity = useRef(1);
-
-  useFrame((state, dt) => {
-    group.current.rotation.y += dt * 0.03;
-    group.current.position.y = Math.sin(state.clock.elapsedTime * 0.6) * 0.12;
+  const wide = viewport.aspect > 1.1;
+  const clock = useRef(reduced ? 7.6 : 0);
+  useFrame((_, dt) => {
+    if (!reduced) clock.current = (clock.current + Math.min(dt, 0.05)) % PERIOD;
   });
-
   return (
     <>
-      <color attach="background" args={["#05060A"]} />
-      <fog attach="fog" args={["#05060A", 11, 26]} />
-      <ambientLight intensity={0.25} />
-      <directionalLight position={[-6, 4, -4]} intensity={1.1} color="#5EE6D0" />
-      <directionalLight position={[5, 6, 6]} intensity={0.5} color="#FFB547" />
-      <Environment resolution={64}>
-        <Lightformer form="ring" intensity={2.5} color="#FF6A3D" position={[0, 3, -6]} scale={5} />
-        <Lightformer intensity={1.5} color="#5EE6D0" position={[-6, 1, 2]} scale={[4, 8, 1]} />
-        <Lightformer intensity={1} color="#ffffff" position={[6, 2, 3]} scale={[3, 6, 1]} />
-      </Environment>
-      <group position={[offsetX, wide ? 0.1 : 2.1, 0]} scale={wide ? 0.86 : 0.6}>
-        <group ref={group}>
-          <Core intensity={intensity} />
-          <Orbits />
-        </group>
-      </group>
-      <Starfield />
-      <Grid
-        position={[0, -3.4, 0]}
-        args={[40, 40]}
-        cellSize={0.6}
-        cellThickness={0.5}
-        cellColor="#1d2230"
-        sectionSize={3}
-        sectionThickness={1}
-        sectionColor="#3a2a24"
-        fadeDistance={22}
-        fadeStrength={1.4}
-        infiniteGrid
+      <ambientLight intensity={1.7} />
+      <directionalLight
+        position={[-6, 14, 8]}
+        intensity={1.4}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-14}
+        shadow-camera-right={14}
+        shadow-camera-top={14}
+        shadow-camera-bottom={-14}
+        shadow-bias={-0.0005}
       />
-      <Rig offsetX={offsetX} />
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={1.15} luminanceThreshold={0.55} luminanceSmoothing={0.2} radius={0.75} />
-        <Vignette eskil={false} offset={0.22} darkness={0.72} />
-      </EffectComposer>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[80, 80]} />
+        <shadowMaterial opacity={0.12} />
+      </mesh>
+      <group position={[-1.9, 0, 0]}>
+        <Plates />
+        <Wires clock={clock} />
+        {UNITS.map((u) => (
+          <Strip key={u.key} u={u} clock={clock} />
+        ))}
+        <Gate clock={clock} />
+      </group>
+      <Rig wide={wide} />
     </>
   );
 }
@@ -282,10 +382,15 @@ function webglAvailable() {
 export default function HeroScene({ className = "" }) {
   const wrap = useRef();
   const [visible, setVisible] = useState(true);
+  const [fontsReady, setFontsReady] = useState(false);
   const [supported] = useState(webglAvailable);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, []);
 
   useEffect(() => {
+    let alive = true;
+    // Label textures are drawn once, so wait for the mono face before drawing them.
+    const load = document.fonts?.load ? document.fonts.load('600 40px "IBM Plex Mono"') : Promise.resolve();
+    Promise.race([load, new Promise((r) => setTimeout(r, 1500))]).finally(() => alive && setFontsReady(true));
     const onMove = (e) => {
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
@@ -294,6 +399,7 @@ export default function HeroScene({ className = "" }) {
     const io = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0 });
     if (wrap.current) io.observe(wrap.current);
     return () => {
+      alive = false;
       window.removeEventListener("pointermove", onMove);
       io.disconnect();
     };
@@ -303,14 +409,18 @@ export default function HeroScene({ className = "" }) {
 
   return (
     <div ref={wrap} className={className} aria-hidden>
-      <Canvas
-        dpr={[1, 1.75]}
-        camera={{ position: [0, 0.7, 9.5], fov: 42 }}
-        gl={{ antialias: false, powerPreference: "high-performance", alpha: false }}
-        frameloop={!visible ? "never" : reduced ? "demand" : "always"}
-      >
-        <Scene />
-      </Canvas>
+      {fontsReady && (
+        <Canvas
+          orthographic
+          shadows
+          dpr={[1, 2]}
+          camera={{ position: [20, 20, 20], zoom: 50, near: 0.1, far: 200 }}
+          gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+          frameloop={!visible ? "never" : reduced ? "demand" : "always"}
+        >
+          <Scene reduced={reduced} />
+        </Canvas>
+      )}
     </div>
   );
 }

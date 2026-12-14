@@ -30,9 +30,9 @@ const SAMPLE_DIFF = `diff --git a/src/routes/export.ts b/src/routes/export.ts
 `;
 
 const VERDICTS = {
-  PASS: { icon: ShieldCheck, cls: "text-ion", bg: "from-ion/20", label: "Pass", note: "Every criterion met with evidence." },
-  "NEEDS CHANGES": { icon: ShieldAlert, cls: "text-amber", bg: "from-amber/20", label: "Needs changes", note: "Close, but not mergeable yet." },
-  FAIL: { icon: ShieldX, cls: "text-ember", bg: "from-ember/25", label: "Fail", note: "Blocking issues found." },
+  PASS: { icon: ShieldCheck, stamp: "border-go text-go", band: "bg-go", label: "Pass", note: "Every criterion met with evidence." },
+  "NEEDS CHANGES": { icon: ShieldAlert, stamp: "border-caution-deep text-caution-deep", band: "bg-caution", label: "Needs changes", note: "Close, but not mergeable yet." },
+  FAIL: { icon: ShieldX, stamp: "border-stop text-stop", band: "bg-stop", label: "Fail", note: "Blocking issues found." },
 };
 
 function parseVerdict(text) {
@@ -88,134 +88,156 @@ export default function ReviewGate() {
     }
   };
 
+  const criteriaCount = criteria.split("\n").filter((l) => l.trim()).length;
+
   return (
     <div>
       <PageHeader
-        eyebrow="Review gate"
+        eyebrow="Review gate · checkpoint"
         title="Nothing merges on an agent's word"
         description="Paste the diff an agent produced. The gate checks every acceptance criterion against evidence, then looks for bugs, security issues and missing tests."
       />
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
-        <div className="panel space-y-5 p-6">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="label mb-1.5 block">Mission</span>
-              <select
-                value={missionId}
-                onChange={(e) => {
-                  setMissionId(e.target.value);
-                  setUnitId("");
-                }}
-                className="field"
-              >
-                <option value="" className="bg-ink-900">Ad-hoc review</option>
-                {missions.map((m) => (
-                  <option key={m.id} value={m.id} className="bg-ink-900">{m.title}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="label mb-1.5 block">Unit</span>
-              <select value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={!missionId} className="field disabled:opacity-40">
-                <option value="" className="bg-ink-900">{missionId ? "Choose a unit" : "Pick a mission first"}</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id} className="bg-ink-900">{u.key} · {u.title}</option>
-                ))}
-              </select>
-            </label>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="sheet min-w-0">
+          <div className="sheet-head bg-paper-100">
+            <span className="label text-ink">Submission</span>
+            <span className="label">{unit ? unit.key : "ad hoc"}</span>
           </div>
-
-          <label className="block">
-            <span className="label mb-1.5 block">Acceptance criteria</span>
-            <textarea value={criteria} onChange={(e) => setCriteria(e.target.value)} rows={4} placeholder="- Export respects the date filter&#10;- Unauthenticated requests return 401" className="field leading-6" />
-          </label>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="label">Diff or agent output</span>
-              <div className="flex items-center gap-3">
-                {diff && (
-                  <span className="font-mono text-[11px] text-fog-4">
-                    {stats.files} files <span className="text-ion">+{stats.add}</span> <span className="text-ember">-{stats.del}</span>
-                  </span>
-                )}
-                {!diff && (
-                  <button className="text-xs text-ember-soft hover:text-ember" onClick={() => setDiff(SAMPLE_DIFF)}>
-                    Load a sample diff
-                  </button>
-                )}
-              </div>
+          <div className="space-y-5 p-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="label mb-1.5 block">Mission</span>
+                <select
+                  value={missionId}
+                  onChange={(e) => {
+                    setMissionId(e.target.value);
+                    setUnitId("");
+                  }}
+                  className="field"
+                >
+                  <option value="">Ad-hoc review</option>
+                  {missions.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="label mb-1.5 block">Unit</span>
+                <select value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={!missionId} className="field disabled:opacity-40">
+                  <option value="">{missionId ? "Choose a unit" : "Pick a mission first"}</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.key} · {u.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <textarea value={diff} onChange={(e) => setDiff(e.target.value)} rows={16} spellCheck={false} placeholder="git diff main...agent/branch | pbcopy, then paste here" className="field font-mono text-[12px] leading-5" />
-          </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-fog-4">Don't paste real secrets. Diffs are sent to the configured model.</p>
+            <label className="block">
+              <span className="mb-1.5 flex justify-between">
+                <span className="label">Acceptance criteria</span>
+                <span className="font-mono text-[11px] text-ink-3">{criteriaCount} lines</span>
+              </span>
+              <textarea value={criteria} onChange={(e) => setCriteria(e.target.value)} rows={4} placeholder="- Export respects the date filter&#10;- Unauthenticated requests return 401" className="field leading-6" />
+            </label>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="label">Diff or agent output</span>
+                <div className="flex items-center gap-3">
+                  {diff && (
+                    <span className="font-mono text-[11px] text-ink-3">
+                      {stats.files} files <span className="text-go">+{stats.add}</span> <span className="text-stop">-{stats.del}</span>
+                    </span>
+                  )}
+                  {!diff && (
+                    <button className="font-mono text-[11px] uppercase tracking-wider text-ink underline decoration-sig decoration-2 underline-offset-4 hover:text-sig-deep" onClick={() => setDiff(SAMPLE_DIFF)}>
+                      Load a sample diff
+                    </button>
+                  )}
+                </div>
+              </div>
+              <textarea
+                value={diff}
+                onChange={(e) => setDiff(e.target.value)}
+                rows={16}
+                spellCheck={false}
+                placeholder="git diff main...agent/branch | pbcopy, then paste here"
+                className="field bg-ink font-mono text-[12px] leading-5 text-paper-100 placeholder:text-ink-3 focus:border-ink"
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-3 border-t border-ink bg-paper-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[12px] text-ink-3">Don't paste real secrets. Diffs are sent to the configured model.</p>
             {review.streaming ? (
               <button className="btn-ghost" onClick={review.stop}>
                 <Square className="h-4 w-4" /> Stop
               </button>
             ) : (
-              <button className="btn-primary" disabled={!diff.trim()} onClick={run}>
+              <button className="btn-signal" disabled={!diff.trim()} onClick={run}>
                 <ShieldCheck className="h-4 w-4" /> Run review
               </button>
             )}
           </div>
         </div>
 
-        <div className="panel relative min-h-[560px] overflow-hidden">
+        <div className="sheet relative min-h-[560px] min-w-0">
           <AnimatePresence mode="wait">
             {!review.output && !review.streaming && !review.error ? (
-              <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid h-full min-h-[560px] place-items-center px-8 text-center">
+              <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid-paper grid h-full min-h-[560px] place-items-center px-8 text-center">
                 <div>
-                  <div className="relative mx-auto h-24 w-24">
-                    <span className="absolute inset-0 animate-pulse-ring rounded-3xl border border-white/10" />
-                    <span className="absolute inset-0 grid place-items-center rounded-3xl border border-white/10 bg-ink-850">
-                      <FileDiff className="h-9 w-9 text-fog-4" />
-                    </span>
+                  <div className="mx-auto grid h-28 w-28 rotate-[-6deg] place-items-center border-[3px] border-dashed border-ink-4">
+                    <FileDiff className="h-9 w-9 text-ink-4" />
                   </div>
-                  <p className="mt-6 font-medium text-fog">Waiting for a diff</p>
-                  <p className="mx-auto mt-1 max-w-xs text-sm text-fog-3">You get a verdict, criterion-by-criterion evidence, findings with fixes and tests to add.</p>
+                  <p className="title mt-7 text-[28px] text-ink">Waiting for a diff</p>
+                  <p className="mx-auto mt-2 max-w-xs text-sm text-ink-2">You get a verdict, criterion-by-criterion evidence, findings with fixes, and tests to add.</p>
                 </div>
               </motion.div>
             ) : (
               <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                <div className={cn("relative overflow-hidden border-b border-white/[0.06] bg-gradient-to-b to-transparent px-6 py-6", v ? v.bg : "from-white/[0.03]")}>
+                <div className={cn("h-2", v ? v.band : "hatch bg-paper-300")} />
+                <div className="relative border-b border-ink px-6 py-5">
+                  <div className="label mb-1">Gate verdict{unit ? ` · ${unit.key}` : ""}</div>
                   {v ? (
-                    <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }} className="flex items-center gap-4">
-                      <span className={cn("grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-ink-950/60", v.cls)}>
-                        <v.icon className="h-7 w-7" />
-                      </span>
-                      <div>
-                        <div className="label">Verdict</div>
-                        <div className={cn("text-2xl font-semibold", v.cls)}>{v.label}</div>
-                        <div className="text-xs text-fog-3">{review.output.split("\n")[1] || v.note}</div>
-                      </div>
-                    </motion.div>
+                    <div className="flex items-center gap-5">
+                      <motion.div
+                        initial={{ scale: 1.6, rotate: -14, opacity: 0 }}
+                        animate={{ scale: 1, rotate: -5, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 16 }}
+                        className={cn("flex items-center gap-2 border-[3px] px-3 py-1.5", v.stamp)}
+                      >
+                        <v.icon className="h-6 w-6" />
+                        <span className="display text-[34px]">{v.label}</span>
+                      </motion.div>
+                      <div className="min-w-0 text-[13px] leading-5 text-ink-2">{review.output.split("\n")[1] || v.note}</div>
+                    </div>
                   ) : (
-                    <div className="flex items-center gap-3 text-sm text-fog-3">
-                      <Spinner className="h-4 w-4 text-ember" /> Reviewing against {criteria.split("\n").filter((l) => l.trim()).length || "no"} criteria…
+                    <div className="flex items-center gap-3 font-mono text-[12.5px] text-ink-2">
+                      <Spinner className="h-4 w-4 text-sig" /> Reviewing against {criteriaCount || "no"} criteria…
                     </div>
                   )}
                   {unit && verdict && !review.streaming && (
-                    <div className="mt-5 flex flex-wrap gap-2">
+                    <div className="mt-5 flex flex-wrap items-center gap-2">
                       {verdict === "PASS" ? (
-                        <button className="btn-primary py-2 text-xs" onClick={() => setUnitStatus("done")} disabled={unit.status === "done"}>
+                        <button className="btn-primary btn-sm" onClick={() => setUnitStatus("done")} disabled={unit.status === "done"}>
                           <GitMerge className="h-3.5 w-3.5" /> {unit.status === "done" ? "Merged" : `Mark ${unit.key} merged`}
                         </button>
                       ) : (
-                        <button className="btn-ghost py-2 text-xs" onClick={() => setUnitStatus("in_progress")}>
+                        <button className="btn-ghost btn-sm" onClick={() => setUnitStatus("in_progress")}>
                           <RotateCcw className="h-3.5 w-3.5" /> Send {unit.key} back to its agent
                         </button>
                       )}
                       <span className="chip">
-                        {unit.status === "done" ? <CircleCheck className="h-3 w-3 text-ion" /> : <TriangleAlert className="h-3 w-3" />} {unit.key} · {STATUS[unit.status]?.label || unit.status}
+                        {unit.status === "done" ? <CircleCheck className="h-3 w-3 text-go" /> : <TriangleAlert className="h-3 w-3" />} {unit.key} · {STATUS[unit.status]?.label || unit.status}
                       </span>
                     </div>
                   )}
                 </div>
-                <div className="px-6 py-4">
+                <div className="px-6 py-4 md:px-8">
                   <ErrorNote>{review.error}</ErrorNote>
                   <Markdown streaming={review.streaming}>{verdict ? body : review.output}</Markdown>
                 </div>

@@ -5,8 +5,10 @@ import { layoutGraph, NODE_H, NODE_W } from "@/lib/graph";
 import { AGENTS, LANES, STATUS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-const STATUS_STROKE = { todo: "rgba(255,255,255,.12)", in_progress: "#7AA2FF", review: "#FFB547", done: "#5EE6D0" };
+const INK = "#151513";
+const SIG = "#FF4F00";
 
+/** Work graph drawn as flight strips in wave columns, joined by orthogonal wires. */
 export default function WorkGraph({ units, criticalPath = [], onSelect, selectedId }) {
   const [hover, setHover] = useState(null);
   const layout = useMemo(() => layoutGraph(units), [units]);
@@ -23,26 +25,27 @@ export default function WorkGraph({ units, criticalPath = [], onSelect, selected
     units.forEach((u) => u.depends_on?.includes(hover) && s.add(u.key));
     return s;
   }, [hover, byKey, units]);
+  const perWave = useMemo(() => {
+    const c = {};
+    units.forEach((u) => (c[u.wave || 1] = (c[u.wave || 1] || 0) + 1));
+    return c;
+  }, [units]);
 
   return (
-    <div className="relative overflow-x-auto rounded-2xl border border-white/[0.06] bg-ink-950/60">
-      <div className="bg-dots pointer-events-none absolute inset-0 opacity-70" style={{ width: Math.max(layout.width, 100) }} />
+    <div className="sheet relative overflow-x-auto">
+      <div className="grid-paper pointer-events-none absolute inset-y-0 left-0" style={{ width: Math.max(layout.width, 100), minWidth: "100%" }} />
       <div className="relative" style={{ width: layout.width, height: layout.height }}>
         <svg width={layout.width} height={layout.height} className="absolute inset-0">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="rgba(255,255,255,.35)" />
-            </marker>
-            <marker id="arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="#FF8F66" />
-            </marker>
-          </defs>
-          {layout.waves.map((w) => (
+          {layout.waves.map((w, i) => (
             <g key={w.wave}>
-              <text x={w.x + 2} y={30} className="fill-fog-4 font-mono text-[10px] uppercase tracking-[0.14em]">
+              {i % 2 === 1 && <rect x={w.x - 12} y={0} width={NODE_W + 24} height={layout.height} fill="rgba(21,21,19,.025)" />}
+              <text x={w.x} y={30} className="fill-ink font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em]">
                 Wave {w.wave}
               </text>
-              <line x1={w.x} x2={w.x + NODE_W} y1={38} y2={38} stroke="rgba(255,255,255,.06)" />
+              <text x={w.x + NODE_W} y={30} textAnchor="end" className="fill-ink-3 font-mono text-[10px]">
+                {perWave[w.wave] || 0} parallel
+              </text>
+              <line x1={w.x} x2={w.x + NODE_W} y1={38} y2={38} stroke={INK} strokeWidth={1} />
             </g>
           ))}
           {layout.edges.map(({ from, to }) => {
@@ -50,24 +53,27 @@ export default function WorkGraph({ units, criticalPath = [], onSelect, selected
             const b = layout.pos[to];
             const x1 = a.x + NODE_W;
             const y1 = a.y + NODE_H / 2;
-            const x2 = b.x - 4;
+            const x2 = b.x - 6;
             const y2 = b.y + NODE_H / 2;
-            const mx = (x1 + x2) / 2;
+            const mx = Math.round(b.x - 26);
             const hot = critical.has(`${from}>${to}`);
             const dim = related && !(related.has(from) && related.has(to));
             const flowing = byKey[from]?.status === "done" && byKey[to]?.status !== "done";
+            const d = y1 === y2 ? `M${x1},${y1} H${x2}` : `M${x1},${y1} H${mx} V${y2} H${x2}`;
             return (
-              <path
-                key={`${from}-${to}`}
-                d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`}
-                fill="none"
-                stroke={hot ? "#FF8F66" : "rgba(255,255,255,.22)"}
-                strokeWidth={hot ? 1.6 : 1.1}
-                strokeDasharray={flowing || hot ? "5 5" : undefined}
-                markerEnd={`url(#${hot ? "arrow-hot" : "arrow"})`}
-                className={cn("transition-opacity duration-300", (flowing || hot) && "animate-dash-flow")}
-                opacity={dim ? 0.12 : 1}
-              />
+              <g key={`${from}-${to}`} opacity={dim ? 0.12 : 1} className="transition-opacity duration-300">
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={hot ? SIG : INK}
+                  strokeOpacity={hot ? 1 : 0.45}
+                  strokeWidth={hot ? 2 : 1}
+                  strokeDasharray={flowing ? "4 6" : undefined}
+                  className={cn(flowing && "animate-march")}
+                />
+                <path d={`M${x2 - 1},${y2 - 4} L${x2 + 5},${y2} L${x2 - 1},${y2 + 4} z`} fill={hot ? SIG : INK} fillOpacity={hot ? 1 : 0.6} />
+                <rect x={x1 - 1} y={y1 - 2} width={4} height={4} fill={hot ? SIG : INK} />
+              </g>
             );
           })}
         </svg>
@@ -77,35 +83,45 @@ export default function WorkGraph({ units, criticalPath = [], onSelect, selected
           const s = STATUS[u.status] || STATUS.todo;
           const onCritical = criticalPath.includes(u.key);
           const dim = related && !related.has(u.key);
+          const locked = u.blocked_by?.length > 0 && u.status === "todo";
           return (
             <motion.button
               key={u.id}
-              initial={{ opacity: 0, scale: 0.92 }}
-              animate={{ opacity: dim ? 0.35 : 1, scale: 1, x: p.x, y: p.y }}
-              transition={{ delay: Math.min(i * 0.025, 0.4), type: "spring", stiffness: 260, damping: 26 }}
+              initial={{ opacity: 0, y: p.y + 6, x: p.x }}
+              animate={{ opacity: dim ? 0.3 : 1, x: p.x, y: p.y }}
+              transition={{ delay: Math.min(i * 0.025, 0.4), duration: 0.35, ease: [0.2, 0.7, 0.2, 1] }}
               onMouseEnter={() => setHover(u.key)}
               onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover(u.key)}
+              onBlur={() => setHover(null)}
               onClick={() => onSelect?.(u)}
+              aria-label={`${u.key} ${u.title}, ${s.label}`}
               className={cn(
-                "absolute left-0 top-0 flex flex-col justify-between rounded-xl border bg-ink-850/95 px-3 py-2.5 text-left shadow-panel backdrop-blur transition-colors hover:bg-ink-800",
-                selectedId === u.id && "ring-2 ring-ember/60",
+                "group absolute left-0 top-0 flex border bg-paper-50 text-left transition-shadow hover:shadow-[3px_3px_0_0_#151513]",
+                onCritical ? "border-sig" : "border-ink",
+                selectedId === u.id && "shadow-[3px_3px_0_0_#FF4F00]",
               )}
-              style={{ width: NODE_W, height: NODE_H, borderColor: STATUS_STROKE[u.status] || STATUS_STROKE.todo }}
+              style={{ width: NODE_W, height: NODE_H }}
             >
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 shrink-0 rounded-[3px]" style={{ background: LANES[u.lane]?.color }} />
-                <span className="font-mono text-[11px] text-fog-3">{u.key}</span>
-                {onCritical && <span className="rounded bg-ember/15 px-1 font-mono text-[9px] text-ember-soft">CRIT</span>}
-                <span className="ml-auto flex items-center gap-1.5 font-mono text-[10px] text-fog-4">
-                  {u.blocked_by?.length > 0 && u.status === "todo" && <Lock className="h-3 w-3" />}
-                  {AGENTS[u.agent]?.short}
+              <span className={cn("w-1.5 shrink-0", s.bar, u.status === "in_progress" && "animate-pulse")} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-1.5 border-b border-line px-2 py-1">
+                  <span className="font-mono text-[11px] font-semibold text-ink">{u.key}</span>
+                  <span className="grid h-3.5 w-3.5 place-items-center font-mono text-[8.5px] font-semibold text-white" style={{ background: LANES[u.lane]?.color || INK }}>
+                    {LANES[u.lane]?.code || "B"}
+                  </span>
+                  {onCritical && <span className="bg-sig px-1 font-mono text-[8.5px] font-semibold text-white">CRIT</span>}
+                  <span className="ml-auto flex items-center gap-1 font-mono text-[10px] text-ink-3">
+                    {locked && <Lock className="h-3 w-3" />}
+                    {AGENTS[u.agent]?.short}
+                  </span>
                 </span>
-              </div>
-              <div className="line-clamp-1 text-[13px] font-medium text-fog">{u.title}</div>
-              <div className={cn("flex items-center gap-1.5 text-[10.5px]", s.text)}>
-                <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
-                {u.ready ? "Ready to dispatch" : s.label}
-              </div>
+                <span className="line-clamp-2 px-2 pt-1.5 text-[13px] font-semibold leading-4 text-ink" title={u.title}>{u.title}</span>
+                <span className={cn("mt-auto flex items-center gap-1.5 px-2 pb-1.5 font-mono text-[10px] uppercase tracking-wider", u.ready ? "text-go" : s.text)}>
+                  <span className={cn("h-1.5 w-1.5", u.ready ? "bg-go" : s.dot)} />
+                  {u.ready ? "Ready to dispatch" : s.label}
+                </span>
+              </span>
             </motion.button>
           );
         })}

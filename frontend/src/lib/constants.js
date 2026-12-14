@@ -1,24 +1,25 @@
 // Status values are stored as-is in the database; labels are the product vocabulary.
+// bar: the strip's bay colour, tint: background wash, stroke: hex for SVG.
 export const STATUSES = [
-  { id: "todo", label: "Queued", dot: "bg-fog-3", text: "text-fog-2", ring: "border-white/10" },
-  { id: "in_progress", label: "Running", dot: "bg-signal animate-pulse", text: "text-signal", ring: "border-signal/30" },
-  { id: "review", label: "In review", dot: "bg-amber", text: "text-amber", ring: "border-amber/30" },
-  { id: "done", label: "Merged", dot: "bg-ion", text: "text-ion", ring: "border-ion/30" },
+  { id: "todo", label: "Queued", code: "QUE", dot: "bg-ink-4", bar: "bg-ink-4", text: "text-ink-3", tint: "bg-paper-200", stroke: "#9B988D" },
+  { id: "in_progress", label: "Running", code: "RUN", dot: "bg-sig", bar: "bg-sig", text: "text-sig-deep", tint: "bg-sig-tint", stroke: "#FF4F00" },
+  { id: "review", label: "In review", code: "REV", dot: "bg-caution", bar: "bg-caution", text: "text-caution-deep", tint: "bg-caution-tint", stroke: "#E5A900" },
+  { id: "done", label: "Merged", code: "MRG", dot: "bg-go", bar: "bg-go", text: "text-go", tint: "bg-go-tint", stroke: "#1E7A4C" },
 ];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 
 export const RISK = {
-  low: { label: "Low", cls: "text-fog-3 border-white/10" },
-  medium: { label: "Medium", cls: "text-signal border-signal/25" },
-  high: { label: "High", cls: "text-amber border-amber/30" },
-  critical: { label: "Critical", cls: "text-ember border-ember/40" },
+  low: { label: "Low", cls: "text-ink-3 border-line-strong" },
+  medium: { label: "Med", cls: "text-ink border-ink/40" },
+  high: { label: "High", cls: "text-caution-deep border-caution bg-caution-tint" },
+  critical: { label: "Crit", cls: "text-white border-stop bg-stop" },
 };
 
 export const LANES = {
-  build: { label: "Build", color: "#7AA2FF" },
-  infra: { label: "Infra", color: "#5EE6D0" },
-  spike: { label: "Spike", color: "#FFB547" },
-  fix: { label: "Fix", color: "#FF6A3D" },
+  build: { label: "Build", code: "B", color: "#151513" },
+  infra: { label: "Infra", code: "I", color: "#6A685F" },
+  spike: { label: "Spike", code: "S", color: "#E5A900" },
+  fix: { label: "Fix", code: "F", color: "#FF4F00" },
 };
 
 export const AGENTS = {
@@ -29,11 +30,11 @@ export const AGENTS = {
 };
 
 export const PHASES = {
-  draft: { label: "Draft", cls: "text-fog-3 border-white/10" },
-  specced: { label: "Spec ready", cls: "text-signal border-signal/30" },
-  planned: { label: "Planned", cls: "text-amber border-amber/30" },
-  executing: { label: "Executing", cls: "text-ember-soft border-ember/40" },
-  shipped: { label: "Shipped", cls: "text-ion border-ion/30" },
+  draft: { label: "Draft", cls: "text-ink-3 border-line-strong" },
+  specced: { label: "Spec ready", cls: "text-ink border-ink" },
+  planned: { label: "Planned", cls: "text-caution-deep border-caution bg-caution-tint" },
+  executing: { label: "Executing", cls: "text-white border-sig bg-sig" },
+  shipped: { label: "Shipped", cls: "text-white border-go bg-go" },
 };
 
 export const AUTONOMY = [

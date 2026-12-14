@@ -27,11 +27,16 @@ intent ──► spec ──► work graph ──► agents ──► review gat
 ## Stack
 
 - **Frontend:** Vite 7, React 19, React Router 7, Tailwind CSS 3, Framer Motion, three.js with
-  `@react-three/fiber` / `drei` / `postprocessing` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`).
+  `@react-three/fiber` / `drei` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`). Type is
+  Archivo (variable width) and IBM Plex Mono, self-hosted through Fontsource.
 - **Backend:** FastAPI, Supabase (Postgres), Clerk JWT verification (RS256 via JWKS), OpenRouter for model
   calls with fallback models, slowapi rate limiting, structlog.
 
-The 3D scene is lazy loaded on the landing and sign-in pages only. The console never downloads three.js.
+The 3D scene (an isometric model of a work graph executing, with a review gate at the end) is lazy
+loaded on the landing page only. The console and sign-in pages never download three.js.
+
+Visual language: a light "dispatch board". Warm paper, ink hairlines, one signal orange for anything
+live or on the critical path, and units drawn as flight strips with a status bar on the left edge.
 
 ---
 
