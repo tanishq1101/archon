@@ -1,8 +1,7 @@
-import os
 import logging
 import jwt
 import httpx
-from fastapi import Request, HTTPException, Depends
+from fastapi import Request, HTTPException
 from jwt.algorithms import RSAAlgorithm
 from backend import config
 
@@ -10,14 +9,13 @@ logger = logging.getLogger(__name__)
 
 # Test-only auth shortcut. ONLY honored outside production so it can never be
 # used to bypass Clerk against real user data. See server.py for the matching guard.
-ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
-TEST_AUTH_ENABLED = ENVIRONMENT != "production"
+TEST_AUTH_ENABLED = not config.IS_PRODUCTION
 
 MOCK_USERS = {
     "mock_test_token": {
         "id": "test_clerk_user_123",
         "email": "test_user@example.com",
-        "name": "Test User",
+        "name": "Demo Operator",
         "role": "user",
         "_id": "test_clerk_user_123",
     },
@@ -34,6 +32,8 @@ clerk_keys = []
 
 async def fetch_clerk_keys():
     global clerk_keys
+    if not config.CLERK_JWKS_URL:
+        return
     try:
         async with httpx.AsyncClient() as client:
             resp = await client.get(config.CLERK_JWKS_URL)

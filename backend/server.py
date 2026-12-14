@@ -30,12 +30,12 @@ from backend.database import db
 
 # Import routers
 from backend.routers.auth import router as auth_router
-from backend.routers.projects import router as projects_router
-from backend.routers.tasks import router as tasks_router
-from backend.routers.memory import router as memory_router
+from backend.routers.missions import router as missions_router
+from backend.routers.units import router as units_router
+from backend.routers.vault import router as vault_router
 from backend.routers.ai import router as ai_router
 from backend.routers.stats import router as stats_router
-from backend.routers.ai import limiter
+from backend.rate_limit import limiter
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -56,25 +56,30 @@ struct_logger = structlog.get_logger()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await fetch_clerk_keys()
-    logger.info("Archon AI backend started")
+    logger.info("Archon backend started (data=%s, ai=%s, env=%s)", db.backend, config.AI_PROVIDER, config.ENVIRONMENT)
     yield
 
 # Initialize FastAPI
-app = FastAPI(title="Archon AI API", docs_url="/api/docs", lifespan=lifespan)
+app = FastAPI(
+    title="Archon API",
+    description="Mission control for AI coding agents: specs, work graphs, context and review gates.",
+    version="2.0.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    lifespan=lifespan,
+)
 
 # Register rate limiter with state
 app.state.limiter = limiter
 
 # ========== CORS CONFIGURATION ==========
-ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
-if ENVIRONMENT == "production":
-    allow_origins = ["https://ghostboard.ai"]
-else:
-    allow_origins = [
-        "https://ghostboard.ai",
+allow_origins = list(config.CORS_ORIGINS)
+if not config.IS_PRODUCTION:
+    allow_origins += [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
         "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
         "http://localhost:8000",
     ]
 
@@ -153,43 +158,41 @@ async def general_exception_handler(request: Request, exc: Exception):
 
 # ========== HEALTH CHECK ==========
 @app.get("/healthz", tags=["Health"])
+@app.get("/api/health", tags=["Health"])
 async def healthz():
-    return {"status": "OK"}
+    return {"status": "OK", "data": db.backend, "ai": config.AI_PROVIDER, "auth": "clerk" if config.CLERK_JWKS_URL else "dev"}
 
 # ========== INCLUDE ROUTERS ==========
 app.include_router(auth_router, prefix="/api")
-app.include_router(projects_router, prefix="/api")
-app.include_router(tasks_router, prefix="/api")
-app.include_router(memory_router, prefix="/api")
+app.include_router(missions_router, prefix="/api")
+app.include_router(units_router, prefix="/api")
+app.include_router(vault_router, prefix="/api")
 app.include_router(ai_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 
 # ========== LIFECYCLE EVENT HANDLERS ==========
 # Handled via lifespan asynccontextmanager
 
-# ========== SERVE REACT FRONTEND ==========
-# Mount the static files (JS, CSS, images) from React build
+# ========== SERVE BUILT FRONTEND ==========
+# Optional single-process deploy: serve frontend/dist when it exists.
 REPO_ROOT = Path(__file__).resolve().parent.parent
-build_static_dir = REPO_ROOT / "frontend" / "build" / "static"
-if build_static_dir.exists():
-    app.mount("/static", StaticFiles(directory=str(build_static_dir)), name="static")
+DIST_DIR = REPO_ROOT / "frontend" / "dist"
+if (DIST_DIR / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
 
-@app.get("/{catchall:path}", response_class=HTMLResponse)
-async def serve_react_app(request: Request, catchall: str):
-    # If the request starts with api, docs, or openapi.json, let FastAPI handle it or return 404
-    if catchall.startswith("api") or catchall.startswith("docs") or catchall.startswith("openapi.json"):
+
+@app.get("/{catchall:path}", response_class=HTMLResponse, include_in_schema=False)
+async def serve_frontend(request: Request, catchall: str):
+    if catchall.startswith(("api", "docs", "openapi.json")):
         raise StarletteHTTPException(status_code=404, detail="Not Found")
-    
-    build_dir = REPO_ROOT / "frontend" / "build"
-    file_path = build_dir / catchall
-    if file_path.exists() and file_path.is_file():
+    file_path = (DIST_DIR / catchall).resolve()
+    if catchall and file_path.is_file() and DIST_DIR.resolve() in file_path.parents:
         return FileResponse(file_path)
-        
-    index_path = build_dir / "index.html"
+    index_path = DIST_DIR / "index.html"
     if index_path.exists():
         return FileResponse(index_path)
-        
-    return HTMLResponse("React build not found. Please run npm run build in frontend.")
+    return HTMLResponse("Frontend build not found. Run `npm run build` in frontend/.")
+
 
 if __name__ == "__main__":
     import uvicorn

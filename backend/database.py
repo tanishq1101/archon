@@ -1,183 +1,207 @@
+"""Storage layer.
+
+Two interchangeable backends expose the same small async API:
+
+    await table.find(query, order=("created_at", True), limit=100, offset=0)
+    await table.find_one(query)
+    await table.insert(doc) / insert_many(docs)
+    await table.update(query, patch)  -> updated row or None
+    await table.delete(query)         -> number of rows removed
+    await table.count(query)
+
+`query` is a dict of equality filters. Every router call passes `user_id`, so
+tenant scoping is enforced in the same statement as the read or write.
+
+Table names are kept from the original deployment (ghostboard_*) so existing
+rows survive the product pivot: old projects become missions, old tasks
+become work units.
+"""
+import asyncio
+import copy
 import logging
-from supabase import create_client, Client
+import threading
+from typing import Any, Dict, List, Optional, Tuple
+
 from backend import config
 
 logger = logging.getLogger(__name__)
 
-supabase_client: Client = create_client(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY)
+Query = Dict[str, Any]
+Order = Optional[Tuple[str, bool]]  # (column, descending)
 
-class SupabaseCollectionWrapper:
-    def __init__(self, table_name: str):
-        self.table_name = table_name
 
-    def _map_doc(self, doc):
-        if doc is None:
-            return None
-        doc = dict(doc)
-        if "id" in doc:
-            doc["_id"] = str(doc["id"])
+class MemoryTable:
+    """Process-local table used in development and tests."""
+
+    _lock = threading.Lock()
+
+    def __init__(self, name: str):
+        self.name = name
+        self.rows: List[dict] = []
+
+    @staticmethod
+    def _match(row: dict, query: Query) -> bool:
+        return all(row.get(k) == v for k, v in query.items())
+
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+        with self._lock:
+            rows = [copy.deepcopy(r) for r in self.rows if self._match(r, query)]
+        if order:
+            col, desc = order
+            rows.sort(key=lambda r: (r.get(col) is None, r.get(col)), reverse=desc)
+        return rows[offset: offset + limit]
+
+    async def find_one(self, query: Query) -> Optional[dict]:
+        rows = await self.find(query, limit=1)
+        return rows[0] if rows else None
+
+    async def insert(self, doc: dict) -> dict:
+        with self._lock:
+            self.rows.append(copy.deepcopy(doc))
         return doc
 
-    async def find_one(self, query: dict):
+    async def insert_many(self, docs: List[dict]) -> List[dict]:
+        with self._lock:
+            self.rows.extend(copy.deepcopy(d) for d in docs)
+        return docs
+
+    async def update(self, query: Query, patch: dict) -> Optional[dict]:
+        updated = None
+        with self._lock:
+            for row in self.rows:
+                if self._match(row, query):
+                    row.update(copy.deepcopy(patch))
+                    updated = copy.deepcopy(row)
+        return updated
+
+    async def delete(self, query: Query) -> int:
+        with self._lock:
+            before = len(self.rows)
+            self.rows = [r for r in self.rows if not self._match(r, query)]
+            return before - len(self.rows)
+
+    async def count(self, query: Query) -> int:
+        with self._lock:
+            return sum(1 for r in self.rows if self._match(r, query))
+
+
+class SupabaseTable:
+    """Thin async wrapper over the (synchronous) supabase-py client.
+
+    Calls run in a worker thread so a slow database round-trip never blocks
+    the event loop that is also streaming AI responses.
+
+    The `meta` jsonb column is added by migrations/002_archon_agents.sql. Until
+    that migration runs, writes retry without `meta` (logged once) so the app
+    keeps working with reduced detail instead of failing every request.
+    """
+
+    def __init__(self, client, name: str, has_meta: bool = False):
+        self.client = client
+        self.name = name
+        self.meta_supported = has_meta
+
+    def _filtered(self, builder, query: Query):
+        for k, v in query.items():
+            builder = builder.eq(k, v)
+        return builder
+
+    @staticmethod
+    def _is_missing_meta(err: Exception) -> bool:
+        text = str(err).lower()
+        return "meta" in text and ("column" in text or "pgrst204" in text)
+
+    def _strip_meta(self, doc: dict) -> dict:
+        if self.meta_supported:
+            return doc
+        return {k: v for k, v in doc.items() if k != "meta"}
+
+    def _disable_meta(self):
+        if self.meta_supported:
+            self.meta_supported = False
+            logger.warning(
+                "Table %s has no `meta` column; run backend/migrations/002_archon_agents.sql "
+                "to persist dependencies, verify commands and agent routing.", self.name
+            )
+
+    async def _write(self, fn, payload):
         try:
-            q = supabase_client.table(self.table_name).select("*")
-            for k, v in query.items():
-                if k == "id":
-                    q = q.eq("id", v)
+            return await asyncio.to_thread(fn, payload)
+        except Exception as err:  # noqa: BLE001 - re-raised below when unrelated
+            if self.meta_supported and self._is_missing_meta(err):
+                self._disable_meta()
+                if isinstance(payload, list):
+                    payload = [self._strip_meta(p) for p in payload]
                 else:
-                    q = q.eq(k, v)
-            res = q.execute()
-            if res.data:
-                return self._map_doc(res.data[0])
-        except Exception as e:
-            logger.error(f"Error in find_one for table {self.table_name}: {e}")
-        return None
+                    payload = self._strip_meta(payload)
+                return await asyncio.to_thread(fn, payload)
+            raise
 
-    def find(self, query: dict):
-        class Cursor:
-            def __init__(self, table_name, query, mapper):
-                self.table_name = table_name
-                self.query = query
-                self.sort_col = None
-                self.sort_desc = False
-                self.mapper = mapper
-                self.offset_val = 0
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+        def run():
+            q = self._filtered(self.client.table(self.name).select("*"), query)
+            if order:
+                q = q.order(order[0], desc=order[1])
+            return q.range(offset, offset + limit - 1).execute().data or []
+        return await asyncio.to_thread(run)
 
-            def sort(self, field, direction=1):
-                if field == "_id":
-                    field = "id"
-                self.sort_col = field
-                self.sort_desc = (direction == -1)
-                return self
+    async def find_one(self, query: Query) -> Optional[dict]:
+        rows = await self.find(query, limit=1)
+        return rows[0] if rows else None
 
-            def skip(self, offset: int):
-                self.offset_val = offset
-                return self
+    async def insert(self, doc: dict) -> dict:
+        def run(payload):
+            return self.client.table(self.name).insert(payload).execute()
+        await self._write(run, self._strip_meta(doc))
+        return doc
 
-            async def to_list(self, limit: int = 100):
-                q = supabase_client.table(self.table_name).select("*")
-                for k, v in self.query.items():
-                    if k == "id":
-                        q = q.eq("id", v)
-                    else:
-                        q = q.eq(k, v)
-                if self.sort_col:
-                    q = q.order(self.sort_col, desc=self.sort_desc)
-                
-                # Apply offset and limit
-                # supabase-py doesn't have offset directly but we can use range
-                start = self.offset_val
-                end = start + limit - 1
-                q = q.range(start, end)
-                
-                res = q.execute()
-                return [self.mapper(doc) for doc in res.data]
+    async def insert_many(self, docs: List[dict]) -> List[dict]:
+        if not docs:
+            return docs
 
-        return Cursor(self.table_name, query, self._map_doc)
+        def run(payload):
+            # One request: the batch lands together or fails together.
+            return self.client.table(self.name).insert(payload).execute()
+        await self._write(run, [self._strip_meta(d) for d in docs])
+        return docs
 
-    async def insert_one(self, document: dict):
-        doc_to_insert = {}
-        for k, v in document.items():
-            if k == "_id":
-                continue
-            if k == "project_id" and v == "":
-                v = None
-            doc_to_insert[k] = v
-        if "user_id" in doc_to_insert:
-            doc_to_insert["user_id"] = str(doc_to_insert["user_id"])
-        res = supabase_client.table(self.table_name).insert(doc_to_insert).execute()
-        if res.data:
-            document["_id"] = str(res.data[0].get("id"))
-            document["id"] = str(res.data[0].get("id"))
-        return res
+    async def update(self, query: Query, patch: dict) -> Optional[dict]:
+        def run(payload):
+            q = self._filtered(self.client.table(self.name).update(payload), query)
+            return q.execute()
+        res = await self._write(run, self._strip_meta(patch))
+        return (res.data or [None])[0]
 
-    async def insert_many(self, documents: list):
-        """Insert many rows in a single request so a batch either lands
-        together or fails together (no half-written set)."""
-        docs_to_insert = []
-        for document in documents:
-            doc = {}
-            for k, v in document.items():
-                if k == "_id":
-                    continue
-                if k == "project_id" and v == "":
-                    v = None
-                doc[k] = v
-            if "user_id" in doc:
-                doc["user_id"] = str(doc["user_id"])
-            docs_to_insert.append(doc)
-        res = supabase_client.table(self.table_name).insert(docs_to_insert).execute()
-        if res.data:
-            for document, row in zip(documents, res.data):
-                document["_id"] = str(row.get("id"))
-                document["id"] = str(row.get("id"))
-        return res
+    async def delete(self, query: Query) -> int:
+        def run():
+            return self._filtered(self.client.table(self.name).delete(), query).execute()
+        res = await asyncio.to_thread(run)
+        return len(res.data or [])
 
-    async def update_one(self, query: dict, update: dict):
-        try:
-            set_data = update.get("$set", {})
-            doc_to_update = {}
-            for k, v in set_data.items():
-                if k == "_id":
-                    continue
-                if k == "project_id" and v == "":
-                    v = None
-                doc_to_update[k] = v
-            q = supabase_client.table(self.table_name).update(doc_to_update)
-            for k, v in query.items():
-                if k == "id":
-                    q = q.eq("id", v)
-                else:
-                    q = q.eq(k, v)
-            res = q.execute()
-            return res
-        except Exception as e:
-            logger.error(f"Error in update_one for table {self.table_name}: {e}")
-            class FakeRes:
-                data = []
-            return FakeRes()
+    async def count(self, query: Query) -> int:
+        def run():
+            q = self._filtered(self.client.table(self.name).select("id", count="exact"), query)
+            return q.limit(1).execute()
+        res = await asyncio.to_thread(run)
+        return res.count or 0
 
-    async def delete_one(self, query: dict):
-        try:
-            q = supabase_client.table(self.table_name).delete()
-            for k, v in query.items():
-                if k == "id":
-                    q = q.eq("id", v)
-                else:
-                    q = q.eq(k, v)
-            res = q.execute()
-            count = len(res.data) if res.data else 0
-        except Exception as e:
-            logger.error(f"Error in delete_one for table {self.table_name}: {e}")
-            count = 0
-        class DeleteResult:
-            def __init__(self, count):
-                self.deleted_count = count
-        return DeleteResult(count)
 
-    async def count_documents(self, query: dict):
-        try:
-            q = supabase_client.table(self.table_name).select("id", count="exact")
-            for k, v in query.items():
-                if k == "id":
-                    q = q.eq("id", v)
-                else:
-                    q = q.eq(k, v)
-            res = q.execute()
-            return res.count if res.count is not None else 0
-        except Exception as e:
-            logger.error(f"Error in count_documents for table {self.table_name}: {e}")
-            return 0
-
-    async def create_index(self, *args, **kwargs):
-        pass
-
-class MockDatabase:
+class Database:
     def __init__(self):
-        self.projects = SupabaseCollectionWrapper("ghostboard_projects")
-        self.sprint_tasks = SupabaseCollectionWrapper("ghostboard_tasks")
-        self.memory_docs = SupabaseCollectionWrapper("ghostboard_memory_docs")
-        self.ai_queries = SupabaseCollectionWrapper("ghostboard_ai_queries")
-        self.users = SupabaseCollectionWrapper("ghostboard_users")
+        if config.DATA_BACKEND == "supabase":
+            from supabase import create_client
 
-db = MockDatabase()
+            client = create_client(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY)
+            self.missions = SupabaseTable(client, "ghostboard_projects", has_meta=True)
+            self.units = SupabaseTable(client, "ghostboard_tasks", has_meta=True)
+            self.vault = SupabaseTable(client, "ghostboard_memory_docs")
+            self.events = SupabaseTable(client, "ghostboard_ai_queries")
+        else:
+            self.missions = MemoryTable("missions")
+            self.units = MemoryTable("units")
+            self.vault = MemoryTable("vault")
+            self.events = MemoryTable("events")
+        self.backend = config.DATA_BACKEND
+
+
+db = Database()

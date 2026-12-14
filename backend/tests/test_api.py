@@ -1,0 +1,134 @@
+from backend.retrieval import rank
+from backend.tests.conftest import USER_A, USER_B, sse_text
+
+
+def make_mission(client, headers=USER_A, **extra):
+    body = {"intent": "Incident timeline tool that merges PagerDuty alerts and Slack threads", "stack": ["FastAPI", "React"], **extra}
+    resp = client.post("/api/missions", json=body, headers=headers)
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def test_health(client):
+    assert client.get("/api/health").json()["status"] == "OK"
+
+
+def test_auth_is_required(client):
+    assert client.get("/api/missions").status_code == 401
+    assert client.get("/api/missions", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_legacy_password_endpoints_stay_disabled(client):
+    assert client.post("/api/auth/login", json={"email": "a@b.c", "password": "x"}).status_code == 400
+
+
+def test_mission_lifecycle(client):
+    m = make_mission(client)
+    assert m["phase"] == "draft"
+
+    spec = sse_text(client.post("/api/ai/spec", json={"mission_id": m["id"]}, headers=USER_A).text)
+    assert "## Acceptance criteria" in spec
+    detail = client.get(f"/api/missions/{m['id']}", headers=USER_A).json()
+    assert detail["mission"]["phase"] == "specced"
+    assert detail["mission"]["spec"].startswith("# ")
+    assert detail["mission"]["title"] != "Untitled mission"
+
+    plan = client.post("/api/ai/decompose", json={"mission_id": m["id"]}, headers=USER_A).json()
+    units = plan["units"]
+    assert len(units) >= 6
+    keys = {u["key"] for u in units}
+    for u in units:
+        assert set(u["depends_on"]) <= keys
+        assert u["verify"], "every unit needs a verify command"
+    assert plan["critical_path"]
+
+    # Waves respect dependencies.
+    wave = {u["key"]: u["wave"] for u in units}
+    for u in units:
+        for d in u["depends_on"]:
+            assert wave[d] < u["wave"]
+
+    # Completing dependencies unblocks dependents.
+    blocked = next(u for u in units if u["depends_on"])
+    assert not blocked["ready"]
+    by_key = {u["key"]: u for u in units}
+    for d in blocked["depends_on"]:
+        r = client.patch(f"/api/units/{by_key[d]['id']}", json={"status": "done"}, headers=USER_A)
+        assert r.status_code == 200
+    refreshed = client.get(f"/api/units?mission_id={m['id']}", headers=USER_A).json()
+    assert next(u for u in refreshed if u["id"] == blocked["id"])["ready"]
+    assert client.get(f"/api/missions/{m['id']}", headers=USER_A).json()["mission"]["phase"] == "executing"
+
+    handoff = client.get(f"/api/missions/{m['id']}/handoff", headers=USER_A)
+    assert handoff.status_code == 200 and "# Work units" in handoff.text
+
+
+def test_decompose_requires_spec(client):
+    m = make_mission(client)
+    assert client.post("/api/ai/decompose", json={"mission_id": m["id"]}, headers=USER_A).status_code == 409
+
+
+def test_dependency_edits_recompute_waves_and_reject_cycles(client):
+    m = make_mission(client)
+    a = client.post("/api/units", json={"mission_id": m["id"], "title": "Schema"}, headers=USER_A).json()
+    b = client.post("/api/units", json={"mission_id": m["id"], "title": "API", "depends_on": [a["key"]]}, headers=USER_A).json()
+    assert (a["wave"], b["wave"]) == (1, 2)
+    # Try to create a cycle: a depends on b.
+    cyc = client.patch(f"/api/units/{a['id']}", json={"depends_on": [b["key"]]}, headers=USER_A)
+    assert cyc.status_code == 422
+    units = {u["key"]: u for u in client.get(f"/api/units?mission_id={m['id']}", headers=USER_A).json()}
+    assert not (b["key"] in units[a["key"]]["depends_on"] and a["key"] in units[b["key"]]["depends_on"])
+    # Deleting a unit detaches it from dependents.
+    client.delete(f"/api/units/{a['id']}", headers=USER_A)
+    remaining = client.get(f"/api/units?mission_id={m['id']}", headers=USER_A).json()
+    assert all(a["key"] not in u["depends_on"] for u in remaining)
+
+
+def test_unit_validation(client):
+    m = make_mission(client)
+    bad = client.post("/api/units", json={"mission_id": m["id"], "title": "X1", "risk": "extreme"}, headers=USER_A)
+    assert bad.status_code == 422
+
+
+def test_tenant_isolation(client):
+    m = make_mission(client)
+    assert client.get(f"/api/missions/{m['id']}", headers=USER_B).status_code == 404
+    assert client.put(f"/api/missions/{m['id']}", json={"title": "pwned"}, headers=USER_B).status_code == 404
+    assert client.delete(f"/api/missions/{m['id']}", headers=USER_B).status_code == 404
+    u = client.post("/api/units", json={"mission_id": m["id"], "title": "Mine"}, headers=USER_A).json()
+    assert client.patch(f"/api/units/{u['id']}", json={"status": "done"}, headers=USER_B).status_code == 404
+    assert all(x["id"] != m["id"] for x in client.get("/api/missions", headers=USER_B).json())
+
+
+def test_review_gate_flags_secrets_and_records_verdict(client):
+    m = make_mission(client)
+    u = client.post("/api/units", json={"mission_id": m["id"], "title": "Add client", "acceptance": ["client retries requests"]}, headers=USER_A).json()
+    diff = "+++ b/src/client.py\n+API_KEY = 'sk-live-1234567890abcdef'\n+def call():\n+    return retry(requests.get(URL))\n"
+    text = sse_text(client.post("/api/ai/review", json={"diff": diff, "unit_id": u["id"]}, headers=USER_A).text)
+    assert text.startswith("VERDICT: FAIL")
+    unit = next(x for x in client.get(f"/api/units?mission_id={m['id']}", headers=USER_A).json() if x["id"] == u["id"])
+    assert unit["review"]["verdict"] == "FAIL"
+
+
+def test_vault_search_ask_and_context(client):
+    client.post("/api/vault", json={"title": "Deploy runbook", "content": "Deploys run through GitHub Actions. Rollback with `make rollback`.", "kind": "runbook"}, headers=USER_A)
+    client.post("/api/vault", json={"title": "Style guide", "content": "Use ruff and black. Functions are snake_case.", "kind": "convention"}, headers=USER_A)
+    found = client.post("/api/vault/search", json={"query": "how do we rollback a deploy"}, headers=USER_A).json()
+    assert found["results"][0]["title"] == "Deploy runbook"
+    ask = client.post("/api/ai/ask", json={"question": "How do I rollback?"}, headers=USER_A).text
+    assert '"sources"' in ask.splitlines()[0]
+    agents_md = sse_text(client.post("/api/ai/context-file", json={}, headers=USER_A).text)
+    assert agents_md.startswith("# AGENTS.md")
+    assert client.post("/api/vault", json={"title": "x", "content": "y", "kind": "nope"}, headers=USER_A).status_code == 422
+
+
+def test_stats(client):
+    stats = client.get("/api/stats", headers=USER_A).json()
+    assert stats["missions"] >= 1
+    assert set(stats["units"]) == {"todo", "in_progress", "review", "done"}
+
+
+def test_rank_prefers_title_and_ignores_stopwords():
+    docs = [{"title": "Auth design", "content": "tokens are verified"}, {"title": "Misc", "content": "the and of auth"}]
+    assert rank("the auth", docs)[0][1]["title"] == "Auth design"
+    assert rank("the and of", docs) == []

@@ -1,3 +1,14 @@
+"""Runtime configuration.
+
+Archon can run in two modes:
+
+  production   Supabase + Clerk + OpenRouter are all required. Missing values
+               abort startup so a misconfigured deploy fails loudly.
+  development  Anything missing degrades gracefully: no Supabase -> in-memory
+               store, no OpenRouter key -> deterministic mock AI, no Clerk JWKS
+               -> only the dev `mock_test_token` works. This lets the whole app
+               (and the test suite) run with zero external accounts.
+"""
 import os
 import sys
 import logging
@@ -7,29 +18,55 @@ from dotenv import load_dotenv
 logger = logging.getLogger(__name__)
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# Validate required variables
-REQUIRED_VARS = {
-    "SUPABASE_URL": os.environ.get("SUPABASE_URL"),
-    "SUPABASE_SERVICE_ROLE_KEY": os.environ.get("SUPABASE_SERVICE_ROLE_KEY"),
-    "CLERK_JWKS_URL": os.environ.get("CLERK_JWKS_URL"),
-}
+ENVIRONMENT = os.environ.get("ENVIRONMENT", "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT == "production"
 
-missing_vars = [var for var, val in REQUIRED_VARS.items() if not val]
-
-if missing_vars:
-    logger.critical(f"Missing required environment variables: {', '.join(missing_vars)}")
-    logger.critical("Please set them in your backend/.env file.")
-    sys.exit(1)
-
-# Variables with fallbacks / optional variables
-SUPABASE_URL = REQUIRED_VARS["SUPABASE_URL"]
-SUPABASE_SERVICE_ROLE_KEY = REQUIRED_VARS["SUPABASE_SERVICE_ROLE_KEY"]
-CLERK_JWKS_URL = REQUIRED_VARS["CLERK_JWKS_URL"]
-
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+CLERK_JWKS_URL = os.environ.get("CLERK_JWKS_URL", "")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
-if not OPENROUTER_API_KEY:
-    logger.warning("OPENROUTER_API_KEY is not set. AI functionalities will fail.")
+DEFAULT_MODEL = os.environ.get("AI_MODEL", "google/gemini-2.5-flash")
+FALLBACK_MODELS = [
+    m.strip()
+    for m in os.environ.get("AI_FALLBACK_MODELS", "deepseek/deepseek-chat").split(",")
+    if m.strip()
+]
 
-DEFAULT_MODEL = os.environ.get("AI_MODEL", "google/gemini-2.5-flash:free")
+# "supabase" | "memory". Defaults to supabase when credentials exist.
+DATA_BACKEND = os.environ.get("DATA_BACKEND", "").strip().lower() or (
+    "supabase" if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY else "memory"
+)
+# "openrouter" | "mock". Defaults to openrouter when a key exists.
+AI_PROVIDER = os.environ.get("AI_PROVIDER", "").strip().lower() or (
+    "openrouter" if OPENROUTER_API_KEY else "mock"
+)
+
+# Comma-separated list of extra allowed CORS origins.
+CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+
+if IS_PRODUCTION:
+    missing = [
+        name
+        for name, value in {
+            "SUPABASE_URL": SUPABASE_URL,
+            "SUPABASE_SERVICE_ROLE_KEY": SUPABASE_SERVICE_ROLE_KEY,
+            "CLERK_JWKS_URL": CLERK_JWKS_URL,
+            "OPENROUTER_API_KEY": OPENROUTER_API_KEY,
+        }.items()
+        if not value
+    ]
+    if missing:
+        logger.critical("Missing required environment variables: %s", ", ".join(missing))
+        sys.exit(1)
+    if DATA_BACKEND != "supabase" or AI_PROVIDER != "openrouter":
+        logger.critical("Production requires DATA_BACKEND=supabase and AI_PROVIDER=openrouter.")
+        sys.exit(1)
+else:
+    if DATA_BACKEND == "memory":
+        logger.warning("DATA_BACKEND=memory: data lives in process memory and is lost on restart.")
+    if AI_PROVIDER == "mock":
+        logger.warning("AI_PROVIDER=mock: AI responses are deterministic placeholders.")
+    if not CLERK_JWKS_URL:
+        logger.warning("CLERK_JWKS_URL not set: only the dev mock_test_token will authenticate.")

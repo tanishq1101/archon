@@ -1,88 +1,164 @@
-# Archon AI
+# Archon
 
-Archon AI is a functional, beautiful, and secure AI-powered SaaS for developer project blueprinting, agile sprint ticket breakdown (with interactive Kanban), expert CTO advisory, and context-grounded RAG memory.
+Mission control for AI coding agents.
 
-Built with a FastAPI backend, a React frontend, Clerk authentication, Supabase data persistence, and OpenRouter LLM streaming.
+Coding agents (Claude Code, Codex CLI, Cursor agents, Copilot's agent, Gemini CLI, Aider) are now good at
+executing a well-scoped task and bad at three things around it: knowing what "done" means, knowing what the
+other agents are touching, and proving their change is safe to merge. Archon is the layer that handles those
+three things. It does not run agents itself; it plans the work, hands each agent a precise brief, and gates
+what comes back.
+
+```
+intent ──► spec ──► work graph ──► agents ──► review gate ──► merged
+              ▲                                   │
+              └──────── context vault ────────────┘
+```
+
+| Step | What Archon produces |
+| --- | --- |
+| **Spec** | A mission spec with objective, non-goals, constraints, interfaces, risks and checkable acceptance criteria. Grounded on your Context Vault. |
+| **Work graph** | A DAG of agent-sized units. Each unit has a brief, files in scope, acceptance checks, verify commands, a suggested agent, a risk level and a token estimate. Units are grouped into parallel waves and the critical path is highlighted. |
+| **Dispatch** | Copy a unit's agent prompt, or export the whole mission as a markdown handoff that any agent can follow wave by wave. |
+| **Review gate** | Paste a diff or agent output. The gate checks it against the unit's acceptance criteria and flags secrets, injection, debug output, missing tests and swallowed errors, then returns `PASS`, `NEEDS CHANGES` or `FAIL`. |
+| **Context vault** | ADRs, conventions, API contracts and runbooks. Retrieval grounds specs and answers with citations, and the vault compiles an `AGENTS.md` for your repo. |
 
 ---
 
-## Architecture & Stack
+## Stack
 
-- **Backend:** FastAPI (Python 3.10+), PyJWT, Uvicorn, Supabase Python Client (with custom Mongo-like API wrappers).
-- **Frontend:** React (Create React App + Craco), Radix UI (dialogs & accordions), Tailwind CSS, Framer Motion, and Lucide icons.
-- **Third-Party Services:**
-  - **Clerk:** Authentication & session tokens
-  - **Supabase:** Relational PostgreSQL data store (RLS enabled)
-  - **OpenRouter:** Fast LLM inference with Gemini-2.5-Flash
+- **Frontend:** Vite 7, React 19, React Router 7, Tailwind CSS 3, Framer Motion, three.js with
+  `@react-three/fiber` / `drei` / `postprocessing` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`).
+- **Backend:** FastAPI, Supabase (Postgres), Clerk JWT verification (RS256 via JWKS), OpenRouter for model
+  calls with fallback models, slowapi rate limiting, structlog.
 
----
-
-## Getting Started
-
-### 1. Environment Setup
-
-#### Backend (`backend/.env`)
-Copy the template and fill in the secrets:
-```bash
-cp backend/.env.example backend/.env
-```
-Ensure the following keys are set:
-- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
-- `CLERK_SECRET_KEY` and `CLERK_JWKS_URL`
-- `OPENROUTER_API_KEY`
-- `AI_MODEL` (e.g. `google/gemini-2.5-flash:free` or `deepseek/deepseek-chat`)
-
-#### Frontend (`frontend/.env`)
-Copy the template and fill in the publishable keys:
-```bash
-cp frontend/.env.example frontend/.env
-```
-Ensure the following variables are configured:
-- `REACT_APP_CLERK_PUBLISHABLE_KEY`
-- `REACT_APP_BACKEND_URL` (usually `http://localhost:8000`)
+The 3D scene is lazy loaded on the landing and sign-in pages only. The console never downloads three.js.
 
 ---
 
-### 2. Running Local Dev Servers
+## Run it locally in two minutes (no accounts needed)
 
-You can spin up both backend and frontend servers in parallel using the provided helper script:
+With no Supabase, Clerk or OpenRouter credentials, the backend falls back to in-memory storage and a
+deterministic mock model, and the frontend signs you in as a local demo operator. This only works outside
+production.
 
 ```bash
-./scripts/start.sh
-```
-
-Alternatively, you can run them manually in separate terminals:
-
-#### Manual Backend Run
-```bash
-# From workspace root
+# Backend (from the repo root)
 python -m venv backend/.venv
 source backend/.venv/bin/activate
 pip install -r backend/requirements.txt
-python -m uvicorn backend.server:app --host 127.0.0.1 --port 8000 --reload
+python -m uvicorn backend.server:app --port 8000 --reload
+
+# Frontend (second terminal)
+cd frontend
+npm install
+npm run dev          # http://localhost:5173, proxies /api to :8000
 ```
 
-#### Manual Frontend Run
-```bash
-# From frontend/ directory
-cd frontend
-npm install --legacy-peer-deps
-npm start
-```
+Or run both with `./scripts/start.sh`.
+
+Mock mode is useful for UI work and tests. It always produces the same 9-unit plan and a heuristic review, so
+do not judge output quality from it.
 
 ---
 
-## Running Tests
+## Configuration
 
-Automated integration tests verify authentications, blueprint creations, memory context rankings, and statistics endpoints.
+### Backend (`backend/.env`, see `backend/.env.example`)
+
+| Variable | Purpose |
+| --- | --- |
+| `ENVIRONMENT` | `production` disables demo tokens and requires every credential below. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Postgres storage. Service-role key stays server-side. |
+| `CLERK_JWKS_URL` | Verifies Clerk session tokens. |
+| `OPENROUTER_API_KEY` | Model access. |
+| `AI_MODEL` | Primary model, default `google/gemini-2.5-flash`. |
+| `AI_FALLBACK_MODELS` | Comma-separated models tried in order when the primary fails. |
+| `DATA_BACKEND` | `supabase` or `memory`. Defaults to `memory` when Supabase is not configured (dev only). |
+| `AI_PROVIDER` | `openrouter` or `mock`. Defaults to `mock` when no OpenRouter key is set (dev only). |
+| `CORS_ORIGINS` | Comma-separated extra origins. Localhost dev ports are allowed outside production. |
+
+### Frontend (`frontend/.env`, see `frontend/.env.example`)
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Enables Clerk sign-in. Empty means demo mode. |
+| `VITE_BACKEND_URL` | API origin. Empty means same origin. |
+
+The legacy `REACT_APP_*` names are still read, so an existing deployment keeps working.
+
+### Database
+
+Run both migrations in the Supabase SQL editor, in order:
+
+1. `backend/migrations/001_enable_rls.sql` locks the tables to the service-role key.
+2. `backend/migrations/002_archon_agents.sql` adds the `meta` jsonb column that stores unit keys,
+   dependencies, files, acceptance checks, verify commands, agent routing and review verdicts.
+
+Archon reuses the existing table names so old data survives the upgrade:
+
+| Table | Holds |
+| --- | --- |
+| `ghostboard_projects` | Missions (`ai_blueprint` holds the spec) |
+| `ghostboard_tasks` | Work units (`sprint` is the wave, `priority` the risk, `story_points` the complexity) |
+| `ghostboard_memory_docs` | Context vault documents |
+| `ghostboard_ai_queries` | Activity log |
+
+If migration 002 has not run yet, writes still succeed without the `meta` column, but dependencies and
+review verdicts are not persisted.
+
+---
+
+## API
+
+All routes need `Authorization: Bearer <Clerk session token>`. Interactive docs live at `/api/docs`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` `POST` | `/api/missions` | List with progress, or create from intent. |
+| `GET` `PUT` `DELETE` | `/api/missions/{id}` | Detail returns `{mission, units, critical_path}`. |
+| `GET` | `/api/missions/{id}/handoff` | Markdown handoff for agents. |
+| `GET` `POST` | `/api/units` | `?mission_id=` filter. |
+| `PATCH` `DELETE` | `/api/units/{id}` | Dependency edits that would create a cycle return `422`. |
+| `GET` `POST` `PUT` `DELETE` | `/api/vault` | Context documents. |
+| `POST` | `/api/vault/search` | Ranked retrieval. |
+| `POST` | `/api/ai/spec` | SSE. Streams the mission spec and saves it. |
+| `POST` | `/api/ai/decompose` | JSON. Builds the work graph from the spec. |
+| `POST` | `/api/ai/review` | SSE. Review gate verdict. |
+| `POST` | `/api/ai/ask` | SSE. Vault answer with citations. |
+| `POST` | `/api/ai/context-file` | SSE. Compiles `AGENTS.md`. |
+| `POST` | `/api/ai/refine` | SSE. Tightens a rough intent. |
+| `GET` | `/api/stats` | Command center numbers and activity. |
+
+---
+
+## Tests and build
 
 ```bash
-# Start backend server, then run tests
-pytest backend/tests/
+pytest backend/tests          # runs in-process with memory storage and the mock model
+cd frontend && npm run build  # outputs frontend/dist
 ```
 
-To run a specific test suite:
-```bash
-pytest backend/tests/test_ghostboard.py
-pytest backend/tests/test_sprint_planner.py
+The backend serves `frontend/dist` when it exists, so `uvicorn backend.server:app` alone is enough for a
+single-process deploy. On Vercel the frontend and backend run as two services (see `vercel.json`).
+
+---
+
+## Project layout
+
+```
+backend/
+  server.py            app, middleware, static frontend
+  config.py            env parsing and dev fallbacks
+  database.py          Supabase and in-memory tables behind one async API
+  graph.py             cycle breaking, waves, critical path
+  retrieval.py         BM25-style ranking for the vault
+  ai_engine.py         OpenRouter streaming with fallback, plus the mock provider
+  prompts.py           spec, decompose, review, ask and AGENTS.md prompts
+  routers/             missions, units, vault, ai, stats
+  migrations/          SQL to run in Supabase
+  tests/
+frontend/
+  src/pages/           Landing, auth, legal, and the app pages
+  src/components/      three/ (3D hero), mission/ (graph, board, drawer), layout/, common/
+  src/lib/             api client, constants, graph layout, formatting
 ```
