@@ -1,0 +1,64 @@
+from backend.tests.conftest import USER_A
+
+
+def test_community_overview_public(client):
+    resp = client.get("/api/community/overview")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["metrics"]["active_guilds"] >= 6
+    assert len(data["featured_posts"]) >= 3
+    assert len(data["featured_blueprints"]) >= 4
+
+
+def test_community_posts_and_interactions(client):
+    r = client.get("/api/community/posts", headers=USER_A)
+    assert r.status_code == 200
+    posts = r.json()
+    assert len(posts) >= 4
+
+    created = client.post(
+        "/api/community/posts",
+        json={
+            "title": "Deterministic Rollback Gates in Multi-Region Deploys",
+            "summary": "How we pair canary metrics with Archon verification scripts.",
+            "body": "Full write-up of our wave-based deployment invariants and rollback hooks.",
+            "category": "Architecture",
+            "tags": ["Canary", "Deployment"],
+            "cover": "/images/hero-atrium.jpg",
+        },
+        headers=USER_A,
+    )
+    assert created.status_code == 201
+    post_id = created.json()["id"]
+
+    liked = client.post(f"/api/community/posts/{post_id}/like", headers=USER_A)
+    assert liked.status_code == 200
+    assert liked.json()["liked"] is False
+
+    commented = client.post(
+        f"/api/community/posts/{post_id}/comments",
+        json={"text": "Clean pattern for region-by-region rollouts."},
+        headers=USER_A,
+    )
+    assert commented.status_code == 201
+    assert len(commented.json()["comments"]) == 1
+
+
+def test_blueprints_and_guilds(client):
+    bps = client.get("/api/community/blueprints", headers=USER_A).json()
+    assert len(bps) >= 6
+    bp_id = bps[0]["id"]
+
+    starred = client.post(f"/api/community/blueprints/{bp_id}/star", headers=USER_A)
+    assert starred.status_code == 200
+    assert starred.json()["starred"] is True
+
+    forked = client.post(f"/api/community/blueprints/{bp_id}/fork", headers=USER_A)
+    assert forked.status_code == 200
+    assert "mission_draft" in forked.json()
+
+    guilds = client.get("/api/community/guilds", headers=USER_A).json()["guilds"]
+    gid = guilds[0]["id"]
+    joined = client.post(f"/api/community/guilds/{gid}/toggle", headers=USER_A)
+    assert joined.status_code == 200
+    assert joined.json()["joined"] is True

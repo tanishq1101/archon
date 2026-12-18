@@ -35,6 +35,7 @@ from backend.routers.units import router as units_router
 from backend.routers.vault import router as vault_router
 from backend.routers.ai import router as ai_router
 from backend.routers.stats import router as stats_router
+from backend.routers.community import router as community_router
 from backend.rate_limit import limiter
 
 # Configure logging
@@ -169,6 +170,7 @@ app.include_router(units_router, prefix="/api")
 app.include_router(vault_router, prefix="/api")
 app.include_router(ai_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
+app.include_router(community_router, prefix="/api")
 
 # ========== LIFECYCLE EVENT HANDLERS ==========
 # Handled via lifespan asynccontextmanager

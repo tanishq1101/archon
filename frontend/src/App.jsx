@@ -16,12 +16,15 @@ const NewMission = lazy(() => import("@/pages/app/NewMission"));
 const MissionDetail = lazy(() => import("@/pages/app/MissionDetail"));
 const Vault = lazy(() => import("@/pages/app/Vault"));
 const ReviewGate = lazy(() => import("@/pages/app/ReviewGate"));
+const Community = lazy(() => import("@/pages/app/Community"));
+const Blueprints = lazy(() => import("@/pages/app/Blueprints"));
+const Guilds = lazy(() => import("@/pages/app/Guilds"));
 
 function FullScreenLoader() {
   return (
     <div className="grid min-h-screen place-items-center bg-paper text-ink">
-      <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-wider text-ink-3">
-        <Spinner className="h-4 w-4 text-sig" /> Loading console
+      <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
+        <Spinner className="h-4 w-4 text-sig" /> Preparing Archon Workspace
       </div>
     </div>
   );
@@ -59,8 +62,11 @@ export default function App() {
             <Route path="missions/:id" element={<MissionDetail />} />
             <Route path="vault" element={<Vault />} />
             <Route path="review" element={<ReviewGate />} />
+            <Route path="community" element={<Community />} />
+            <Route path="blueprints" element={<Blueprints />} />
+            <Route path="guilds" element={<Guilds />} />
           </Route>
-          {/* Routes from the previous product keep working. */}
+          {/* Preserve legacy routes */}
           <Route path="/auth" element={<Navigate to="/sign-in" replace />} />
           <Route path="/dashboard" element={<Navigate to="/app" replace />} />
           <Route path="/architect" element={<Navigate to="/app/missions/new" replace />} />
@@ -74,8 +80,13 @@ export default function App() {
         theme="light"
         position="bottom-right"
         toastOptions={{
-          className: "!rounded-[3px] !border !border-ink !bg-paper-50 !text-ink !shadow-none !font-sans",
-          classNames: { description: "!text-ink-3", success: "!border-l-[6px] !border-l-go", error: "!border-l-[6px] !border-l-stop", warning: "!border-l-[6px] !border-l-caution" },
+          className: "!rounded-2xl !border !border-line !bg-paper-50 !text-ink !shadow-card !font-sans",
+          classNames: {
+            description: "!text-ink-3",
+            success: "!border-l-4 !border-l-go",
+            error: "!border-l-4 !border-l-stop",
+            warning: "!border-l-4 !border-l-caution",
+          },
         }}
       />
     </ErrorBoundary>

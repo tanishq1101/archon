@@ -2,10 +2,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { ClerkProvider } from "@clerk/react";
-import "@fontsource-variable/archivo/wdth.css";
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
-import "@fontsource/ibm-plex-mono/600.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { CLERK_KEY, DEMO_MODE } from "@/lib/env";
 import App from "@/App";
@@ -13,22 +9,22 @@ import "@/index.css";
 
 const clerkAppearance = {
   variables: {
-    colorPrimary: "#151513",
-    colorBackground: "#F7F5F0",
-    colorForeground: "#151513",
-    colorMutedForeground: "#6A685F",
-    colorInput: "#F7F5F0",
-    colorInputForeground: "#151513",
-    colorText: "#151513",
-    colorTextSecondary: "#6A685F",
-    colorInputBackground: "#F7F5F0",
-    colorInputText: "#151513",
-    colorDanger: "#B3261E",
-    fontFamily: '"Archivo Variable", ui-sans-serif, system-ui',
-    borderRadius: "3px",
+    colorPrimary: "#0D1915",
+    colorBackground: "#FFFFFF",
+    colorForeground: "#0D1915",
+    colorMutedForeground: "#5C6B64",
+    colorInput: "#F8F7F3",
+    colorInputForeground: "#0D1915",
+    colorText: "#0D1915",
+    colorTextSecondary: "#5C6B64",
+    colorInputBackground: "#F8F7F3",
+    colorInputText: "#0D1915",
+    colorDanger: "#9E2A2B",
+    fontFamily: '"Plus Jakarta Sans", ui-sans-serif, system-ui',
+    borderRadius: "12px",
   },
   elements: {
-    card: { boxShadow: "none", border: "1px solid rgba(21,21,19,0.13)" },
+    card: { boxShadow: "0 8px 28px -12px rgba(13,25,21,0.09)", border: "1px solid rgba(13,25,21,0.09)" },
   },
 };
 

@@ -5,24 +5,24 @@ export function CountUp({ value = 0, format = (v) => Math.round(v).toLocaleStrin
   const mv = useMotionValue(0);
   const text = useTransform(mv, format);
   useEffect(() => {
-    const controls = animate(mv, value, { duration: 0.9, ease: [0.2, 0.7, 0.2, 1] });
+    const controls = animate(mv, value, { duration: 1.0, ease: [0.22, 1, 0.36, 1] });
     return () => controls.stop();
   }, [mv, value]);
   return <motion.span className="num">{text}</motion.span>;
 }
 
-/** Segmented meter: one cell per 5%, filled cells in ink, the leading edge in signal. */
+/** Refined segmented progress bar in forest obsidian and brushed bronze. */
 export function Meter({ percent = 0, cells = 20, className = "" }) {
   const filled = Math.round((Math.min(100, Math.max(0, percent)) / 100) * cells);
   return (
-    <div className={`flex gap-[2px] ${className}`} aria-label={`${percent}%`}>
+    <div className={`flex gap-[3px] ${className}`} aria-label={`${percent}%`}>
       {Array.from({ length: cells }, (_, i) => (
         <motion.span
           key={i}
-          className={`h-2.5 flex-1 ${i < filled ? (i === filled - 1 && filled < cells ? "bg-sig" : "bg-ink") : "bg-paper-300/70"}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: i * 0.02 }}
+          className={`h-2 flex-1 rounded-full ${i < filled ? (i === filled - 1 && filled < cells ? "bg-sig" : "bg-forest") : "bg-paper-200"}`}
+          initial={{ opacity: 0, scaleY: 0.4 }}
+          animate={{ opacity: 1, scaleY: 1 }}
+          transition={{ delay: i * 0.018, duration: 0.35 }}
         />
       ))}
     </div>
@@ -31,12 +31,12 @@ export function Meter({ percent = 0, cells = 20, className = "" }) {
 
 export function ProgressBar({ percent = 0, className = "" }) {
   return (
-    <div className={`h-1 bg-paper-300/70 ${className}`}>
+    <div className={`h-1.5 overflow-hidden rounded-full bg-paper-200 ${className}`}>
       <motion.div
-        className="h-full bg-ink"
+        className="h-full rounded-full bg-gradient-to-r from-forest to-sig"
         initial={{ width: 0 }}
         animate={{ width: `${percent}%` }}
-        transition={{ duration: 0.8, ease: [0.2, 0.7, 0.2, 1] }}
+        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
       />
     </div>
   );

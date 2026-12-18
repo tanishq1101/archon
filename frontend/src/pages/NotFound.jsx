@@ -1,24 +1,28 @@
 import { Link } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import MarketingNav from "@/components/layout/MarketingNav";
+import Footer from "@/components/layout/Footer";
 
 export default function NotFound() {
   return (
-    <div className="grid-major grid min-h-screen place-items-center bg-paper px-6">
-      <div className="w-full max-w-lg border border-ink bg-paper-50 shadow-[6px_6px_0_0_#151513]">
-        <div className="flex items-center justify-between bg-ink px-4 py-2">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-paper-50">Route not found</span>
-          <span className="font-mono text-[11px] text-sig">ERR 404</span>
-        </div>
-        <div className="p-6">
-          <div className="display text-[120px] text-ink">
-            4<span className="text-sig">0</span>4
-          </div>
-          <h1 className="title mt-2 text-[28px] text-ink">This route is not on the graph.</h1>
-          <p className="mt-2 text-sm text-ink-2">The page moved or never existed.</p>
-          <Link to="/" className="btn-primary mt-7">
-            Back to Archon
+    <div className="min-h-screen bg-paper">
+      <MarketingNav />
+      <main className="mx-auto flex min-h-[75vh] max-w-3xl flex-col items-center justify-center px-5 pt-24 text-center">
+        <span className="label text-sig-deep">404 · Uncharted Route</span>
+        <h1 className="title mt-4 text-[48px] text-ink md:text-[64px]">This folio does not exist.</h1>
+        <p className="mt-4 max-w-md text-[15px] leading-7 text-ink-3">
+          The page or mission you requested may have been archived or moved inside the workspace.
+        </p>
+        <div className="mt-8 flex gap-3">
+          <Link to="/" className="btn-primary">
+            <ArrowLeft className="h-4 w-4" /> Return Home
+          </Link>
+          <Link to="/app" className="btn-ghost">
+            Open Console
           </Link>
         </div>
-      </div>
+      </main>
+      <Footer />
     </div>
   );
 }
