@@ -32,14 +32,14 @@ const STAGES = [
   {
     id: "spec",
     num: "01",
-    title: "Specification Charter",
-    subtitle: "Intent compiled into falsifiable acceptance checks",
+    title: "Mission Specification",
+    subtitle: "Plain-English goals turned into clear acceptance checks",
     description:
-      "Every mission opens with an institutional specification grounded in your Context Vault — defining objective, explicit non-goals, interface contracts, and behavioral invariants before a single agent edits code.",
-    image: "/images/orchestration-studio.jpg",
+      "Every mission starts with a structured specification backed by your Context Vault — defining the goal, out-of-scope items, API contracts, and testable checks before any agent writes code.",
+    image: "/images/eng-workspace-terminal.jpg",
     icon: ScrollText,
     metrics: [
-      ["Grounded Citations", "100% Vault-backed"],
+      ["Context Citations", "100% Vault-backed"],
       ["Check Format", "Machine-verifiable"],
       ["Editability", "Live collaborative markdown"],
     ],
@@ -48,9 +48,9 @@ const STAGES = [
     id: "graph",
     num: "02",
     title: "Parallel Work Graph",
-    subtitle: "Collision-free DAG waves across any coding agent",
+    subtitle: "Conflict-free task waves across any coding agent",
     description:
-      "Archon decomposes the charter into 5 to 12 self-contained units with explicit file ownership boundaries, verify commands, and token budgets. Dependency cycles are rejected automatically; parallel waves run safely.",
+      "Archon breaks the spec into 5 to 12 focused units with explicit file ownership boundaries, verify commands, and token budgets. Dependency cycles are blocked automatically so parallel waves run cleanly.",
     image: "/images/blueprint-distributed.jpg",
     icon: Network,
     metrics: [
@@ -62,42 +62,42 @@ const STAGES = [
   {
     id: "vault",
     num: "03",
-    title: "Institutional Vault",
-    subtitle: "Living ADRs compiled into AGENTS.md",
+    title: "Context Vault",
+    subtitle: "Team decisions and conventions compiled into AGENTS.md",
     description:
-      "Architecture decisions, API envelopes, and security runbooks live in one curated archive. Ranked retrieval grounds every spec and compiles a deterministic AGENTS.md file every agent reads at startup.",
+      "Architecture notes, API standards, and security checklists live in one searchable vault. Ranked retrieval grounds every spec and generates a single AGENTS.md file every agent reads at startup.",
     image: "/images/blueprint-knowledge.jpg",
     icon: BookOpenCheck,
     metrics: [
-      ["Provenance", "Verbatim document citations"],
+      ["Provenance", "Direct document citations"],
       ["Distribution", "One-click AGENTS.md export"],
-      ["Scope", "Global or mission-specific"],
+      ["Scope", "Workspace or mission-specific"],
     ],
   },
   {
     id: "gate",
     num: "04",
-    title: "Deterministic Review Gate",
-    subtitle: "Nothing merges on an agent's word alone",
+    title: "Automated Review Gate",
+    subtitle: "Verify every diff against the spec before merging",
     description:
-      "Paste any agent diff or branch output. The Review Gate audits every acceptance criterion against line-level evidence, flags leaked secrets, SQL injection, and missing tests, and issues a stamped verdict.",
+      "Paste any agent diff or source snippet. The Review Gate checks each acceptance criterion against actual lines changed, catches leaked secrets, SQL injection, and missing tests, and records a clear verdict.",
     image: "/images/blueprint-security.jpg",
     icon: ShieldCheck,
     metrics: [
       ["Verdict States", "PASS · NEEDS CHANGES · FAIL"],
       ["Security Checks", "Secrets, AuthZ & Injection"],
-      ["Audit Trail", "Stored per mission unit"],
+      ["Audit Trail", "Saved per mission unit"],
     ],
   },
 ];
 
 const GOVERNANCE_SPECS = [
-  ["Execution Model", "Archon orchestrates, scopes, and verifies. Your agents continue running cleanly in your own environment."],
-  ["Agent Compatibility", "Universal markdown handoffs compatible with Claude Code, Codex CLI, Cursor, Copilot, Gemini CLI, and Aider."],
-  ["Model Routing", "Bring your own OpenRouter key with automatic fallback chains across frontier models."],
-  ["Tenant Isolation", "Row-level tenant isolation across missions, work graphs, vault records, and review verdicts."],
-  ["Token Governance", "Every decomposed unit carries an upfront token estimate and hard mission budget telemetry."],
-  ["Collective Licensing", "Publish sanitized blueprints and architectural dispatches to the Collective; keep private vaults strictly isolated."],
+  ["Execution Model", "Archon plans, scopes, and verifies. Your coding agents keep running cleanly in your own terminal or IDE."],
+  ["Agent Compatibility", "Plain markdown handoff prompts that work out of the box with Claude Code, Codex CLI, Cursor, Copilot, Gemini CLI, and Aider."],
+  ["Local-First & Plug-In AI", "Works immediately with a built-in deterministic engine — add your own OpenRouter key whenever you want live frontier model routing."],
+  ["Workspace Isolation", "Strict tenant isolation across missions, work graphs, context docs, and code review records."],
+  ["Token Budgets", "Every task unit includes an upfront token estimate and real-time mission budget tracking."],
+  ["Community Sharing", "Share sanitized blueprints and post-mortems in the Community Hub while keeping private project docs strictly local."],
 ];
 
 const FALLBACK_OVERVIEW = {
@@ -105,58 +105,58 @@ const FALLBACK_OVERVIEW = {
   featured_posts: [
     {
       id: "post-01",
-      title: "Zero-Collision Multi-Agent Refactors Across 400+ TypeScript Modules",
-      summary: "Partitioning a monolithic billing API into 11 orthogonal agent waves with strict file ownership boundaries.",
+      title: "Splitting a 400-File TypeScript Billing Service Across Four Agents Without Merge Conflicts",
+      summary: "Breaking a legacy billing codebase into 11 scoped tasks with strict folder ownership so Claude Code and Codex run safely in parallel.",
       category: "Architecture",
-      cover: "/images/hero-atrium.jpg",
-      author: { name: "Elena Vance", role: "Principal Systems Architect", initials: "EV" },
+      cover: "/images/eng-workspace-terminal.jpg",
+      author: { name: "Elena Vance", role: "Staff Backend Engineer", initials: "EV" },
       likes: 148,
       comments: [{}, {}],
     },
     {
       id: "post-02",
-      title: "Designing Deterministic Review Gates for Regulated FinTech Diffs",
-      summary: "Turning SOC2, PCI-DSS, and internal audit policies into executable acceptance checks inside Archon.",
-      category: "Security Gates",
-      cover: "/images/blueprint-security.jpg",
-      author: { name: "Marcus Osei", role: "VP Security Engineering", initials: "MO" },
+      title: "Catching Hardcoded Keys and Missing Tenant Filters Before Code Review",
+      summary: "Turning SOC2 and internal security checklists into repeatable Review Gate checks for every agent pull request.",
+      category: "Security",
+      cover: "/images/study-horology-gears.jpg",
+      author: { name: "Marcus Osei", role: "Security Engineering Lead", initials: "MO" },
       likes: 119,
       comments: [{}],
     },
     {
       id: "post-04",
-      title: "Benchmarking Parallel Agent Waves: 3x Delivery at Half the Token Spend",
-      summary: "Empirical findings from 84 production missions comparing monolithic prompts against DAG work graphs.",
-      category: "Research",
-      cover: "/images/blueprint-distributed.jpg",
-      author: { name: "Kenji Takahashi", role: "Principal Researcher", initials: "KT" },
+      title: "Measured Results: Parallel Work Graphs Cut Token Usage by 48% Across 84 Shipped Features",
+      summary: "Data from 84 real engineering tasks comparing monolithic prompts against small, dependency-ordered agent units.",
+      category: "Benchmarks",
+      cover: "/images/study-prism-refraction.jpg",
+      author: { name: "Kenji Takahashi", role: "Infrastructure Engineer", initials: "KT" },
       likes: 176,
       comments: [{}],
     },
   ],
   featured_blueprints: [
-    { id: "bp-01", title: "Zero-Downtime Multi-Tenant Ledger Engine", category: "Financial Systems", cover: "/images/blueprint-ledger.jpg", waves: 4, units_count: 9, stars: 342, forks: 89, stack: ["TypeScript", "PostgreSQL", "FastAPI"] },
-    { id: "bp-02", title: "Enterprise SAML & SCIM Identity Federation", category: "Security & Auth", cover: "/images/blueprint-security.jpg", waves: 3, units_count: 8, stars: 287, forks: 74, stack: ["Next.js", "PostgreSQL", "Clerk"] },
-    { id: "bp-03", title: "Autonomous Incident Timeline Orchestrator", category: "Infrastructure", cover: "/images/compute-sanctuary.jpg", waves: 3, units_count: 10, stars: 231, forks: 63, stack: ["Python", "FastAPI", "React"] },
-    { id: "bp-04", title: "Distributed Event Mesh & Replay Pipeline", category: "Distributed Systems", cover: "/images/blueprint-distributed.jpg", waves: 4, units_count: 11, stars: 418, forks: 112, stack: ["Go", "PostgreSQL", "Redis"] },
-    { id: "bp-05", title: "Institutional Research Archive & Citations", category: "Knowledge & AI", cover: "/images/blueprint-knowledge.jpg", waves: 3, units_count: 7, stars: 195, forks: 49, stack: ["Python", "React", "Supabase"] },
-    { id: "bp-06", title: "Parallel Design Token Migration Swarm", category: "Design Systems", cover: "/images/blueprint-swarm.jpg", waves: 4, units_count: 9, stars: 264, forks: 81, stack: ["React", "Vite", "TypeScript"] },
+    { id: "bp-01", title: "Multi-Tenant Double-Entry Billing Ledger", category: "Financial Systems", cover: "/images/blueprint-ledger.jpg", waves: 4, units_count: 9, stars: 342, forks: 89, stack: ["TypeScript", "PostgreSQL", "FastAPI"] },
+    { id: "bp-02", title: "Enterprise SAML 2.0 & SCIM Directory Sync", category: "Security & Auth", cover: "/images/blueprint-security.jpg", waves: 3, units_count: 8, stars: 287, forks: 74, stack: ["Next.js", "PostgreSQL", "Clerk"] },
+    { id: "bp-03", title: "On-Call Incident Timeline & Shift Handoff", category: "Infrastructure", cover: "/images/compute-sanctuary.jpg", waves: 3, units_count: 10, stars: 231, forks: 63, stack: ["Python", "FastAPI", "React"] },
+    { id: "bp-04", title: "Event Streaming & Dead-Letter Replay Pipeline", category: "Distributed Systems", cover: "/images/blueprint-distributed.jpg", waves: 4, units_count: 11, stars: 418, forks: 112, stack: ["Go", "PostgreSQL", "Redis"] },
+    { id: "bp-05", title: "Internal Knowledge Search & Citation Workbench", category: "Search & AI", cover: "/images/blueprint-knowledge.jpg", waves: 3, units_count: 7, stars: 195, forks: 49, stack: ["Python", "React", "Supabase"] },
+    { id: "bp-06", title: "Design Token & Accessible Component Migration", category: "Frontend Systems", cover: "/images/blueprint-swarm.jpg", waves: 4, units_count: 9, stars: 264, forks: 81, stack: ["React", "Vite", "TypeScript"] },
   ],
   guilds: [
-    { id: "guild-systems", name: "Distributed Systems Guild", members: 1420, blueprints: 38, cover: "/images/compute-sanctuary.jpg", lead: "Elena Vance" },
-    { id: "guild-verification", name: "Verification & Security Audit", members: 985, blueprints: 29, cover: "/images/blueprint-security.jpg", lead: "Marcus Osei" },
-    { id: "guild-context", name: "Context & Knowledge Architecture", members: 1160, blueprints: 31, cover: "/images/blueprint-knowledge.jpg", lead: "Amara Patel" },
-    { id: "guild-capital", name: "Quantitative & Capital Systems", members: 760, blueprints: 24, cover: "/images/fund-boardroom.jpg", lead: "Soren Lindqvist" },
-    { id: "guild-craft", name: "Editorial Craft & Design Eng", members: 1290, blueprints: 42, cover: "/images/glass-pavilion.jpg", lead: "Claire Beaumont" },
-    { id: "guild-economics", name: "Agent Economics & Benchmarks", members: 840, blueprints: 19, cover: "/images/blueprint-distributed.jpg", lead: "Kenji Takahashi" },
+    { id: "guild-systems", name: "Distributed Systems", members: 1420, blueprints: 38, cover: "/images/study-node-display.jpg", lead: "Elena Vance" },
+    { id: "guild-verification", name: "Security & Testing", members: 985, blueprints: 29, cover: "/images/study-brass-caliper.jpg", lead: "Marcus Osei" },
+    { id: "guild-context", name: "Context & Docs", members: 1160, blueprints: 31, cover: "/images/study-walnut-library.jpg", lead: "Amara Patel" },
+    { id: "guild-capital", name: "Financial & Billing Systems", members: 760, blueprints: 24, cover: "/images/study-bronze-inlay.jpg", lead: "Soren Lindqvist" },
+    { id: "guild-craft", name: "Frontend & UI Systems", members: 1290, blueprints: 42, cover: "/images/glass-pavilion.jpg", lead: "Claire Beaumont" },
+    { id: "guild-economics", name: "Performance & Cost", members: 840, blueprints: 19, cover: "/images/study-fluted-glass.jpg", lead: "Kenji Takahashi" },
   ],
 };
 
 function ThesisSection() {
   const triptych = [
-    { src: "/images/fund-boardroom.jpg", tag: "01 · Mandate", title: "Architectural Discipline", sub: "Every mission starts from explicit non-goals and verifiable contracts." },
-    { src: "/images/orchestration-studio.jpg", tag: "02 · Orchestration", title: "Calm Parallel Topology", sub: "Orthogonal file scopes let five agents build concurrently without conflict." },
-    { src: "/images/blueprint-ledger.jpg", tag: "03 · Certainty", title: "Auditable Delivery", sub: "Token telemetry, criterion-level diff verdicts, and permanent provenance." },
+    { src: "/images/eng-whiteboard-review.jpg", tag: "01 · Specifications", title: "Clear Contracts Up Front", sub: "Every mission starts with explicit requirements, non-goals, and testable acceptance checks." },
+    { src: "/images/orchestration-studio.jpg", tag: "02 · Parallel Waves", title: "Conflict-Free Execution", sub: "Strict file boundaries let multiple coding agents work side by side without clobbering changes." },
+    { src: "/images/eng-server-racks.jpg", tag: "03 · Verification", title: "Evidence-Backed Reviews", sub: "Track token budgets, audit every diff against the spec, and keep a full review log." },
   ];
 
   return (
@@ -166,17 +166,17 @@ function ThesisSection() {
           <Reveal>
             <div className="mb-4 flex items-center gap-2.5">
               <span className="h-px w-8 bg-sig" />
-              <span className="label text-sig-deep">Thesis &amp; Philosophy</span>
+              <span className="label text-sig-deep">Why Archon</span>
             </div>
             <h2 className="display text-[38px] text-ink sm:text-[50px] lg:text-[58px]">
-              Speed without governance creates <span className="italic text-sig-deep">compounding</span> technical debt.
+              Speed without structure creates <span className="italic text-sig-deep">compounding</span> technical debt.
             </h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="text-[16px] leading-8 text-ink-2">
-              Modern coding agents can author thousands of lines before noon — yet fail at the three disciplines that
-              define institutional software: shared context, non-overlapping boundaries, and independent proof that a
-              change is safe to ship. Archon brings private-fund rigor to autonomous engineering.
+              Modern coding agents can write thousands of lines in minutes — yet still stumble on the three habits that
+              keep production software healthy: shared team context, clean file ownership, and independent verification
+              before merge. Archon brings engineering discipline to multi-agent delivery.
             </p>
           </Reveal>
         </div>
@@ -215,14 +215,14 @@ function ArchitectureSection() {
           <Reveal>
             <div className="mb-4 flex items-center gap-2.5">
               <span className="h-px w-8 bg-sig" />
-              <span className="label text-sig-deep">Platform Architecture Film</span>
+              <span className="label text-sig-deep">How Archon Works</span>
             </div>
             <h2 className="display text-[38px] text-ink sm:text-[50px]">
-              Four verifiable stages from single sentence to merged release.
+              Four verifiable stages from one sentence to a merged release.
             </h2>
             <p className="mt-4 max-w-lg text-[15.5px] leading-7 text-ink-3">
-              Explore the orchestration lifecycle in motion, then inspect each discipline below to see how Archon keeps
-              multiple coding agents aligned.
+              Watch the workflow in motion, then click through each stage below to see how Archon keeps multiple coding
+              agents scoped, grounded, and verified.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link to="/app/missions/new" className="btn-primary">
@@ -238,8 +238,9 @@ function ArchitectureSection() {
             <VideoShowcase
               src={SHOWCASE_VIDEOS.architecture.src}
               poster={SHOWCASE_VIDEOS.architecture.poster}
-              eyebrow="Architecture Reel · 02"
+              eyebrow="Workflow Reel · 02"
               title="Specification, Parallel Waves & Review Gate"
+              caption={SHOWCASE_VIDEOS.architecture.caption}
               duration={SHOWCASE_VIDEOS.architecture.duration}
             />
           </Reveal>
@@ -359,10 +360,10 @@ function EditorialGallerySection() {
           <Reveal>
             <div className="mb-4 flex items-center gap-2.5">
               <span className="h-px w-8 bg-sig" />
-              <span className="label text-sig-deep">Visual Monograph · {EDITORIAL_GALLERY.length} Plates</span>
+              <span className="label text-sig-deep">Engineering &amp; Studio Gallery · {EDITORIAL_GALLERY.length} Images</span>
             </div>
             <h2 className="display text-[38px] text-ink sm:text-[52px]">
-              Spaces, systems &amp; studies in architectural calm.
+              Workspaces, systems &amp; architecture studies.
             </h2>
           </Reveal>
           <div className="flex flex-wrap gap-1.5">
@@ -436,13 +437,13 @@ function EditorialGallerySection() {
         {filtered.length > 12 && (
           <div className="mt-10 text-center">
             <button type="button" onClick={() => setExpanded((v) => !v)} className="btn-ghost px-7">
-              {expanded ? "Show Compact Selection" : `View All ${filtered.length} Editorial Plates`}
+              {expanded ? "Show Compact Grid" : `View All ${filtered.length} Gallery Images`}
             </button>
           </div>
         )}
       </div>
 
-      {/* Editorial Lightbox */}
+      {/* Gallery Lightbox */}
       <AnimatePresence>
         {activePhoto && (
           <motion.div
@@ -473,7 +474,7 @@ function EditorialGallerySection() {
                   type="button"
                   onClick={() => setLightboxIdx((i) => (i - 1 + filtered.length) % filtered.length)}
                   className="absolute left-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-forest-deep/75 text-paper-50 backdrop-blur-md hover:bg-forest"
-                  aria-label="Previous plate"
+                  aria-label="Previous image"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -481,7 +482,7 @@ function EditorialGallerySection() {
                   type="button"
                   onClick={() => setLightboxIdx((i) => (i + 1) % filtered.length)}
                   className="absolute right-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-forest-deep/75 text-paper-50 backdrop-blur-md hover:bg-forest"
-                  aria-label="Next plate"
+                  aria-label="Next image"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -489,7 +490,7 @@ function EditorialGallerySection() {
               <div className="flex flex-col justify-between gap-3 px-6 py-5 sm:flex-row sm:items-center">
                 <div>
                   <div className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">
-                    {activePhoto.category} · Plate {String(lightboxIdx + 1).padStart(2, "0")} / {String(filtered.length).padStart(2, "0")}
+                    {activePhoto.category} · Image {String(lightboxIdx + 1).padStart(2, "0")} / {String(filtered.length).padStart(2, "0")}
                   </div>
                   <div className="mt-1 font-serif text-2xl text-paper-50">{activePhoto.title}</div>
                   <p className="mt-1 text-sm text-paper-200/75">{activePhoto.caption}</p>
@@ -507,14 +508,15 @@ function CollectiveSection({ overview }) {
   return (
     <section id="collective" className="scroll-mt-20 border-b border-line bg-forest-deep py-24 text-paper-50 md:py-32">
       <div className="mx-auto max-w-[1380px] px-5 md:px-10">
-        {/* Collective Header + Community Showcase Video */}
+        {/* Community Header + Video */}
         <div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:items-center">
           <Reveal>
             <VideoShowcase
               src={SHOWCASE_VIDEOS.community.src}
               poster={SHOWCASE_VIDEOS.community.poster}
-              eyebrow="Collective Film · 03"
-              title="Inside the Archon Engineering Collective"
+              eyebrow="Community Reel · 03"
+              title="Inside the Archon Community Hub"
+              caption={SHOWCASE_VIDEOS.community.caption}
               duration={SHOWCASE_VIDEOS.community.duration}
             />
           </Reveal>
@@ -522,16 +524,16 @@ function CollectiveSection({ overview }) {
             <div className="mb-4 flex items-center gap-2.5">
               <span className="h-px w-8 bg-sig-light" />
               <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sig-light">
-                Global Agentic Community
+                Engineering Community
               </span>
             </div>
             <h2 className="display text-[38px] text-paper-50 sm:text-[50px]">
-              Build alongside principal architects &amp; verified guilds.
+              Learn from real teams &amp; focused working groups.
             </h2>
             <p className="mt-5 text-[15.5px] leading-8 text-paper-200/80">
-              Archon is more than a solo orchestration tool — it is an active engineering collective. Publish real
-              post-mortems, fork community-verified agent blueprints directly into your console, and collaborate inside
-              specialized domain guilds.
+              Archon connects engineers running coding agents in production. Read practical architecture write-ups, clone
+              tested mission blueprints straight into your workspace, and join working groups focused on security,
+              distributed systems, and cost control.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/app/community" className="btn-signal h-11 px-6">
@@ -541,7 +543,7 @@ function CollectiveSection({ overview }) {
                 to="/app/guilds"
                 className="btn h-11 border border-white/20 bg-white/5 px-6 text-paper-50 hover:border-sig-light hover:bg-white/10"
               >
-                Explore 6 Guilds
+                Explore 6 Working Groups
               </Link>
             </div>
           </Reveal>
@@ -551,7 +553,7 @@ function CollectiveSection({ overview }) {
         <div className="mt-20">
           <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <div className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">Verified Playbooks</div>
+              <div className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">Reusable Templates</div>
               <h3 className="title mt-1.5 text-[32px] text-paper-50">Community Blueprints Ready to Clone</h3>
             </div>
             <Link to="/app/blueprints" className="inline-flex items-center gap-1.5 font-mono text-[11.5px] uppercase tracking-wider text-sig-light hover:text-paper-50">
@@ -607,13 +609,13 @@ function CollectiveSection({ overview }) {
           </div>
         </div>
 
-        {/* Community Dispatches & Guilds Row */}
+        {/* Community Posts & Working Groups Row */}
         <div className="mt-20 grid gap-8 lg:grid-cols-[1.25fr_1fr]">
           <div>
             <div className="mb-5 flex items-center justify-between">
-              <h3 className="title text-[28px] text-paper-50">Latest Engineering Dispatches</h3>
+              <h3 className="title text-[28px] text-paper-50">Latest Engineering Posts</h3>
               <Link to="/app/community" className="font-mono text-[11px] uppercase tracking-wider text-sig-light hover:text-paper-50">
-                All dispatches →
+                All posts →
               </Link>
             </div>
             <div className="space-y-4">
@@ -647,9 +649,9 @@ function CollectiveSection({ overview }) {
 
           <div>
             <div className="mb-5 flex items-center justify-between">
-              <h3 className="title text-[28px] text-paper-50">Specialized Guilds</h3>
+              <h3 className="title text-[28px] text-paper-50">Working Groups</h3>
               <Link to="/app/guilds" className="font-mono text-[11px] uppercase tracking-wider text-sig-light hover:text-paper-50">
-                Join a guild →
+                Explore groups →
               </Link>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -685,13 +687,13 @@ function GovernanceSection() {
           <Reveal>
             <div className="mb-4 flex items-center gap-2.5">
               <span className="h-px w-8 bg-sig" />
-              <span className="label text-sig-deep">Institutional Standards</span>
+              <span className="label text-sig-deep">Security &amp; Architecture</span>
             </div>
             <h2 className="display text-[38px] text-ink sm:text-[48px]">
-              Engineered for sovereign security &amp; auditability.
+              Built for predictable, auditable engineering.
             </h2>
             <div className="media-frame mt-8 aspect-[4/3] shadow-card">
-              <img src="/images/compute-sanctuary.jpg" alt="Compute Sanctuary" loading="lazy" />
+              <img src="/images/study-vault-corridor.jpg" alt="Archon architecture and workspace isolation" loading="lazy" />
             </div>
           </Reveal>
 
@@ -722,7 +724,7 @@ function ClosingCta() {
   return (
     <section className="relative overflow-hidden bg-forest-deep py-28 text-paper-50 md:py-36">
       <img
-        src="/images/glass-pavilion.jpg"
+        src="/images/study-atrium-courtyard.jpg"
         alt=""
         className="absolute inset-0 h-full w-full object-cover opacity-35"
       />
@@ -731,15 +733,15 @@ function ClosingCta() {
         <Reveal>
           <div className="mx-auto mb-5 flex items-center justify-center gap-3">
             <span className="h-px w-8 bg-sig-light" />
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-sig-light">Begin Your First Mission</span>
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-sig-light">Start Building</span>
             <span className="h-px w-8 bg-sig-light" />
           </div>
           <h2 className="display mx-auto max-w-4xl text-[44px] text-paper-50 sm:text-[64px] lg:text-[76px]">
-            Give your autonomous agents an <span className="italic text-sig-light">institutional</span> charter.
+            Run coding agents with clear <span className="italic text-sig-light">specs</span> and real reviews.
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-[16px] leading-8 text-paper-200/80">
-            Launch locally in seconds with zero credentials, compile your first work graph, and collaborate inside the
-            Archon Collective.
+            Start locally with no API keys required — compile your first work graph, test the Review Gate, and plug in
+            your OpenRouter or Supabase keys whenever you are ready.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3.5">
             <Link

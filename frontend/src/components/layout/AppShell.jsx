@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 
 const NAV_GROUPS = [
   {
-    label: "Orchestration",
+    label: "Workspace",
     items: [
       { to: "/app", label: "Command Center", icon: LayoutDashboard, end: true },
       { to: "/app/missions", label: "Missions", icon: Rocket },
@@ -35,11 +35,11 @@ const NAV_GROUPS = [
     ],
   },
   {
-    label: "Collective",
+    label: "Community",
     items: [
       { to: "/app/community", label: "Community Hub", icon: MessageSquareHeart, badge: "Live" },
       { to: "/app/blueprints", label: "Blueprints Library", icon: Layers },
-      { to: "/app/guilds", label: "Guilds & Fellows", icon: Users },
+      { to: "/app/guilds", label: "Working Groups", icon: Users },
     ],
   },
 ];
@@ -52,7 +52,7 @@ function RailLogo() {
       <LogoMark className="h-8 w-8 transition-transform duration-300 group-hover:scale-[1.04]" live dark />
       <div>
         <div className="font-serif text-[22px] font-medium leading-none tracking-[-0.02em] text-paper-50">Archon</div>
-        <div className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-sig-light/85">Collective · OS</div>
+        <div className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-sig-light/85">Agent Platform</div>
       </div>
     </Link>
   );
@@ -121,8 +121,8 @@ function SidebarShowcase() {
         <VideoShowcase
           src={SHOWCASE_VIDEOS.sidebar.src}
           poster={SHOWCASE_VIDEOS.sidebar.poster}
-          eyebrow="Showcase Reel"
-          title="Collective Dispatch"
+          eyebrow="Platform Reel"
+          title="Console Overview"
           compact
           className="rounded-xl shadow-none"
         />
@@ -141,7 +141,7 @@ function SidebarShowcase() {
               </span>
             ))}
           </div>
-          <span className="font-mono text-[10px] text-paper-200/75">6.4k builders</span>
+          <span className="font-mono text-[10px] text-paper-200/75">6.4k engineers</span>
         </Link>
       </div>
     </div>
@@ -437,10 +437,10 @@ export default function AppShell() {
           <div className="flex items-center gap-5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
             <Link to="/app/community" className="flex items-center gap-1.5 text-ink-2 transition-colors hover:text-sig-deep">
               <Command className="h-3.5 w-3.5 text-sig" />
-              Collective Feed
+              Community Hub
             </Link>
             <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Verified Link
+              <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Engine Ready
             </span>
             <Clock />
           </div>

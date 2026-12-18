@@ -65,7 +65,7 @@ function GuildDetailModal({ guildId, onClose, onToggleJoin }) {
                       onClick={handleToggle}
                       className={cn("btn btn-sm", guild.joined ? "bg-go text-white" : "bg-paper-50 text-forest hover:bg-sig-tint")}
                     >
-                      {guild.joined ? <><Check className="h-3.5 w-3.5" /> Joined</> : <><Plus className="h-3.5 w-3.5" /> Join Guild</>}
+                      {guild.joined ? <><Check className="h-3.5 w-3.5" /> Joined</> : <><Plus className="h-3.5 w-3.5" /> Join Group</>}
                     </button>
                   </div>
                 </div>
@@ -88,7 +88,7 @@ function GuildDetailModal({ guildId, onClose, onToggleJoin }) {
                   <div className="grid gap-5 md:grid-cols-2">
                     <div>
                       <div className="mb-2.5 flex items-center justify-between">
-                        <span className="label text-ink">Related Dispatches</span>
+                        <span className="label text-ink">Recent Posts</span>
                         <Link to="/app/community" onClick={onClose} className="font-mono text-[10.5px] text-sig-deep hover:underline">
                           Community →
                         </Link>
@@ -109,13 +109,13 @@ function GuildDetailModal({ guildId, onClose, onToggleJoin }) {
                             </div>
                           </Link>
                         ))}
-                        {!data.posts?.length && <p className="text-xs text-ink-3">No dispatches tagged in this circle yet.</p>}
+                        {!data.posts?.length && <p className="text-xs text-ink-3">No posts linked to this group yet.</p>}
                       </div>
                     </div>
 
                     <div>
                       <div className="mb-2.5 flex items-center justify-between">
-                        <span className="label text-ink">Guild Blueprints</span>
+                        <span className="label text-ink">Group Blueprints</span>
                         <Link to="/app/blueprints" onClick={onClose} className="font-mono text-[10.5px] text-sig-deep hover:underline">
                           Library →
                         </Link>
@@ -158,7 +158,12 @@ export default function Guilds() {
   const [openGuildId, setOpenGuildId] = useState(null);
 
   const guilds = useMemo(() => data?.guilds || [], [data]);
-  const fellows = data?.fellows || [];
+  const fellows = useMemo(() => data?.fellows || [], [data]);
+
+  const galleryHighlight = useMemo(() => {
+    const used = new Set([...guilds.map((g) => g.cover), ...fellows.map((f) => f.cover)]);
+    return EDITORIAL_GALLERY.filter((img) => !used.has(img.src)).slice(0, 12);
+  }, [guilds, fellows]);
 
   const shownGuilds = useMemo(() => {
     const ql = q.trim().toLowerCase();
@@ -191,18 +196,18 @@ export default function Guilds() {
   return (
     <div className="space-y-12">
       <PageHeader
-        eyebrow="Archon Collective · Builders & Circles"
-        title="Guilds & Research Fellows"
-        description="Join specialized engineering circles collaborating on multi-agent standards, security review rules, and reference blueprints. Click any guild to inspect its lead, dispatches, and playbooks."
+        eyebrow="Engineering Community · Working Groups"
+        title="Working Groups & Maintainers"
+        description="Join focused engineering groups sharing agent workflow standards, security rules, and reusable mission templates. Click any group to view its lead, posts, and blueprints."
       />
       <ErrorNote>{error}</ErrorNote>
 
-      {/* Guilds Grid */}
+      {/* Working Groups Grid */}
       <section>
         <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="label text-sig-deep">Domain Circles</div>
-            <h2 className="title mt-1 text-[30px] text-ink">Active Engineering Guilds</h2>
+            <div className="label text-sig-deep">Domain Groups</div>
+            <h2 className="title mt-1 text-[30px] text-ink">Active Working Groups</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex gap-1.5">
@@ -225,7 +230,7 @@ export default function Guilds() {
             </div>
             <label className="relative sm:w-56">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-4" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter guilds…" className="field rounded-full py-1.5 pl-9 text-[13px]" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter groups…" className="field rounded-full py-1.5 pl-9 text-[13px]" />
             </label>
           </div>
         </div>
@@ -238,9 +243,9 @@ export default function Guilds() {
           </div>
         ) : !shownGuilds.length ? (
           <div className="sheet py-12 text-center text-sm text-ink-3">
-            No guilds match this filter.{" "}
+            No working groups match this filter.{" "}
             <button type="button" onClick={() => { setFilter("all"); setQ(""); }} className="text-sig-deep underline">
-              Show all circles
+              Show all groups
             </button>
           </div>
         ) : (
@@ -278,7 +283,7 @@ export default function Guilds() {
                       onClick={(e) => toggleJoin(g.id, e)}
                       className={cn("btn btn-sm", g.joined ? "border border-go/30 bg-go-tint text-go" : "btn-primary")}
                     >
-                      {g.joined ? <><Check className="h-3.5 w-3.5" /> Joined</> : <><Plus className="h-3.5 w-3.5" /> Join Guild</>}
+                      {g.joined ? <><Check className="h-3.5 w-3.5" /> Joined</> : <><Plus className="h-3.5 w-3.5" /> Join Group</>}
                     </button>
                   </div>
                 </div>
@@ -288,11 +293,11 @@ export default function Guilds() {
         )}
       </section>
 
-      {/* Research Fellows Directory */}
+      {/* Maintainers Directory */}
       <section>
         <div className="mb-5">
-          <div className="label text-sig-deep">Principal Contributors</div>
-          <h2 className="title mt-1 text-[30px] text-ink">Collective Fellows</h2>
+          <div className="label text-sig-deep">Active Maintainers</div>
+          <h2 className="title mt-1 text-[30px] text-ink">Maintainers &amp; Leads</h2>
         </div>
 
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -330,18 +335,18 @@ export default function Guilds() {
         </div>
       </section>
 
-      {/* Studio Visual Strip */}
+      {/* Studio Visual Strip (deduplicated against cards above) */}
       <section className="sheet overflow-hidden p-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <div className="label text-sig-deep">Collective Visual Archive</div>
-            <h3 className="title mt-1 text-2xl text-ink">Residency &amp; Architecture Plates</h3>
+            <div className="label text-sig-deep">Studio &amp; Engineering Gallery</div>
+            <h3 className="title mt-1 text-2xl text-ink">Workspace &amp; Architecture Highlights</h3>
           </div>
-          <span className="font-mono text-[11px] text-ink-3">12 curated frames</span>
+          <span className="font-mono text-[11px] text-ink-3">{galleryHighlight.length} unique images</span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
-          {EDITORIAL_GALLERY.slice(10, 22).map((img) => (
-            <div key={img.id} className="media-frame aspect-[4/3]">
+          {galleryHighlight.map((img) => (
+            <div key={img.id} className="media-frame aspect-[4/3]" title={img.title}>
               <img src={img.src} alt={img.title} loading="lazy" />
             </div>
           ))}

@@ -16,6 +16,12 @@ const COVER_OPTIONS = [
   "/images/blueprint-knowledge.jpg",
   "/images/blueprint-swarm.jpg",
   "/images/compute-sanctuary.jpg",
+  "/images/eng-workspace-terminal.jpg",
+  "/images/eng-server-racks.jpg",
+  "/images/eng-whiteboard-review.jpg",
+  "/images/fund-boardroom.jpg",
+  "/images/study-vault-corridor.jpg",
+  "/images/study-node-display.jpg",
 ];
 
 function PublishModal({ open, onClose, onCreated }) {
@@ -56,7 +62,7 @@ function PublishModal({ open, onClose, onCreated }) {
         units_count: Number(form.units_count) || 8,
         cover: form.cover,
       });
-      toast.success("Blueprint published to the Collective");
+      toast.success("Blueprint published to the library");
       onCreated(data);
       onClose();
     } catch (error) {
@@ -86,10 +92,10 @@ function PublishModal({ open, onClose, onCreated }) {
           >
             <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">Contribute Playbook</div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">Share Template</div>
                 <h2 className="font-serif text-xl">Publish Agent Blueprint</h2>
               </div>
-              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
+              <button type="button" onClick={onClose} aria-label="Close publish dialog" className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -103,7 +109,7 @@ function PublishModal({ open, onClose, onCreated }) {
                 <label className="block">
                   <span className="label mb-1.5 block">Category</span>
                   <select value={form.category} onChange={set("category")} className="field">
-                    {["Distributed Systems", "Financial Systems", "Security & Auth", "Infrastructure", "Knowledge & AI", "Design Systems"].map((c) => (
+                    {["Distributed Systems", "Financial Systems", "Security & Auth", "Infrastructure", "Search & AI", "Frontend Systems", "Data Engineering"].map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
@@ -111,11 +117,11 @@ function PublishModal({ open, onClose, onCreated }) {
               </div>
               <label className="block">
                 <span className="label mb-1.5 block">Summary</span>
-                <input required minLength={10} value={form.summary} onChange={set("summary")} placeholder="Short pitch explaining what this playbook builds and verifies." className="field" />
+                <input required minLength={10} value={form.summary} onChange={set("summary")} placeholder="Short summary explaining what this template builds and verifies." className="field" />
               </label>
               <label className="block">
                 <span className="label mb-1.5 block">Mission Intent Prompt</span>
-                <textarea required minLength={10} rows={3} value={form.intent} onChange={set("intent")} placeholder="Exact engineering intent cloned into New Mission…" className="field leading-6" />
+                <textarea required minLength={10} rows={3} value={form.intent} onChange={set("intent")} placeholder="Exact engineering requirements cloned into New Mission…" className="field leading-6" />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
@@ -123,12 +129,12 @@ function PublishModal({ open, onClose, onCreated }) {
                   <input value={form.stackText} onChange={set("stackText")} className="field font-mono text-[12.5px]" />
                 </label>
                 <label className="block">
-                  <span className="label mb-1.5 block">Constraints</span>
-                  <input value={form.constraints} onChange={set("constraints")} placeholder="Zero downtime, 100% RLS…" className="field" />
+                  <span className="label mb-1.5 block">Guardrails &amp; Constraints</span>
+                  <input value={form.constraints} onChange={set("constraints")} placeholder="Zero downtime, tenant isolation, strict types…" className="field" />
                 </label>
               </div>
               <div>
-                <span className="label mb-2 block">Cover Plate</span>
+                <span className="label mb-2 block">Cover Image</span>
                 <div className="grid grid-cols-6 gap-2">
                   {COVER_OPTIONS.map((src) => (
                     <button
@@ -219,7 +225,7 @@ export default function Blueprints() {
       const { data: forked } = await api.post(`/community/blueprints/${bp.id}/fork`);
       setBlueprints((list) => list.map((b) => (b.id === forked.blueprint.id ? forked.blueprint : b)));
       const { data: mission } = await api.post("/missions", forked.mission_draft);
-      toast.success(`Launched "${bp.title}" — compiling charter…`);
+      toast.success(`Launched "${bp.title}" — compiling specification…`);
       navigate(`/app/missions/${mission.id}?compile=1`);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -231,9 +237,9 @@ export default function Blueprints() {
   return (
     <div>
       <PageHeader
-        eyebrow="Collective Playbooks · Shared Templates"
-        title="Verified Agent Blueprints"
-        description="Production-tested mission intents, constraints, and multi-wave architectures contributed by Archon fellows. Clone any blueprint into the composer or launch and auto-compile immediately."
+        eyebrow="Shared Templates · Ready to Fork"
+        title="Agent Blueprints"
+        description="Ready-to-use mission templates with tested specs, file boundaries, and multi-wave work graphs. Clone any blueprint into the editor or launch and compile it right away."
         actions={
           <button type="button" onClick={() => setPublishOpen(true)} className="btn-primary">
             <Plus className="h-4 w-4" /> Publish Blueprint
@@ -282,7 +288,7 @@ export default function Blueprints() {
       ) : !visible.length ? (
         <div className="sheet py-14 text-center">
           <p className="font-serif text-2xl text-ink">No blueprints match this filter</p>
-          <p className="mt-2 text-sm text-ink-3">Clear your search or contribute a new agent playbook to the Collective.</p>
+          <p className="mt-2 text-sm text-ink-3">Clear your search or publish a new blueprint to the library.</p>
           <div className="mt-5 flex justify-center gap-2.5">
             <button
               type="button"
@@ -398,6 +404,7 @@ export default function Blueprints() {
                 <button
                   type="button"
                   onClick={() => setPreview(null)}
+                  aria-label="Close blueprint preview"
                   className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-forest-deep/75 text-paper-50 backdrop-blur-md hover:bg-forest"
                 >
                   <X className="h-4 w-4" />
@@ -414,7 +421,7 @@ export default function Blueprints() {
                   <p className="rounded-xl border border-line bg-paper-100/70 p-4 text-[14px] leading-6 text-ink">{preview.intent}</p>
                 </div>
                 <div>
-                  <div className="label mb-1.5">Governance Constraints</div>
+                  <div className="label mb-1.5">Guardrails &amp; Constraints</div>
                   <p className="rounded-xl border border-line bg-paper-50 p-4 text-[13.5px] leading-6 text-ink-2">{preview.constraints}</p>
                 </div>
                 <div className="grid grid-cols-3 gap-3">

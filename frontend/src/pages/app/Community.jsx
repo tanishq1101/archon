@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   Bookmark,
+  Hash,
   Heart,
   Layers,
   MessageSquare,
+  PencilLine,
   PenSquare,
   Search,
   Send,
@@ -23,29 +25,56 @@ import { EDITORIAL_GALLERY, SHOWCASE_VIDEOS } from "@/lib/constants";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["All", "Saved", "Architecture", "Security Gates", "Playbooks", "Research", "Showcase"];
-const GUILD_OPTIONS = [
+const CATEGORIES = ["All", "Saved", "Architecture", "Security", "Workflows", "Benchmarks", "Case Studies"];
+const GROUP_OPTIONS = [
   "Distributed Systems",
-  "Verification & Audit",
-  "Context Architecture",
-  "Capital Systems",
-  "Product & Design Systems",
-  "Agent Economics",
+  "Security & Testing",
+  "Context & Docs",
+  "Financial & Billing Systems",
+  "Frontend & UI Systems",
+  "Performance & Cost",
 ];
-const COVER_CHOICES = EDITORIAL_GALLERY.slice(0, 8);
+const COVER_CHOICES = EDITORIAL_GALLERY.slice(0, 12);
 
-function ComposerModal({ open, onClose, onCreated }) {
+function ComposerModal({ open, initialPost, onClose, onSaved }) {
+  const editing = Boolean(initialPost?.id);
   const [form, setForm] = useState({
     title: "",
     summary: "",
     body: "",
     category: "Architecture",
     guild: "Distributed Systems",
-    tagsText: "Work Graphs, Verification",
+    tagsText: "Work Graphs, Testing",
     cover: COVER_CHOICES[0].src,
   });
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setValidationError(null);
+    if (initialPost) {
+      setForm({
+        title: initialPost.title || "",
+        summary: initialPost.summary || "",
+        body: initialPost.body || "",
+        category: initialPost.category || "Architecture",
+        guild: initialPost.guild || "Distributed Systems",
+        tagsText: (initialPost.tags || []).join(", "),
+        cover: initialPost.cover || COVER_CHOICES[0].src,
+      });
+    } else {
+      setForm({
+        title: "",
+        summary: "",
+        body: "",
+        category: "Architecture",
+        guild: "Distributed Systems",
+        tagsText: "Work Graphs, Testing",
+        cover: COVER_CHOICES[0].src,
+      });
+    }
+  }, [open, initialPost]);
 
   const set = (k) => (e) => {
     setValidationError(null);
@@ -58,15 +87,15 @@ function ComposerModal({ open, onClose, onCreated }) {
     const body = form.body.trim();
     const summary = (form.summary.trim() || body.slice(0, 160)).trim();
     if (title.length < 4) {
-      setValidationError("Headline must be at least 4 characters.");
+      setValidationError("Title must be at least 4 characters.");
       return;
     }
     if (summary.length < 10) {
-      setValidationError("Executive summary must be at least 10 characters.");
+      setValidationError("Summary must be at least 10 characters.");
       return;
     }
     if (body.length < 10) {
-      setValidationError("Dispatch content must be at least 10 characters.");
+      setValidationError("Post content must be at least 10 characters.");
       return;
     }
     setSubmitting(true);
@@ -81,18 +110,11 @@ function ComposerModal({ open, onClose, onCreated }) {
         tags: form.tagsText.split(",").map((t) => t.trim()).filter(Boolean),
         cover: form.cover,
       };
-      const { data } = await api.post("/community/posts", payload);
-      toast.success("Dispatch published to the Collective");
-      onCreated(data);
-      setForm({
-        title: "",
-        summary: "",
-        body: "",
-        category: "Architecture",
-        guild: "Distributed Systems",
-        tagsText: "Work Graphs, Verification",
-        cover: COVER_CHOICES[0].src,
-      });
+      const { data } = editing
+        ? await api.put(`/community/posts/${initialPost.id}`, payload)
+        : await api.post("/community/posts", payload);
+      toast.success(editing ? "Post updated" : "Post published to the community");
+      onSaved(data, editing);
       onClose();
     } catch (err) {
       setValidationError(errorMessage(err));
@@ -109,7 +131,7 @@ function ComposerModal({ open, onClose, onCreated }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] grid place-items-center bg-forest-deep/60 p-4 backdrop-blur-sm"
         >
           <motion.form
             onSubmit={submit}
@@ -122,10 +144,12 @@ function ComposerModal({ open, onClose, onCreated }) {
           >
             <div className="flex items-center justify-between border-b border-line bg-forest px-6 py-4 text-paper-50">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">New Collective Dispatch</div>
-                <h2 className="font-serif text-xl">Publish Research or Showcase</h2>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">
+                  {editing ? "Edit Post" : "New Engineering Post"}
+                </div>
+                <h2 className="font-serif text-xl">{editing ? "Update Write-Up" : "Share a Post-Mortem or Guide"}</h2>
               </div>
-              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
+              <button type="button" onClick={onClose} aria-label="Close post composer" className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -133,13 +157,13 @@ function ComposerModal({ open, onClose, onCreated }) {
             <div className="flex-1 space-y-4 overflow-y-auto p-6">
               <ErrorNote>{validationError}</ErrorNote>
               <div>
-                <label className="label mb-1.5 block">Headline</label>
+                <label className="label mb-1.5 block">Title</label>
                 <input
                   required
                   minLength={4}
                   value={form.title}
                   onChange={set("title")}
-                  placeholder="e.g. Zero-Downtime Postgres Sharding with Parallel Agent Waves"
+                  placeholder="e.g. How We Migrated 80 API Routes With Zero Downtime"
                   className="field text-[15px]"
                 />
               </div>
@@ -154,9 +178,9 @@ function ComposerModal({ open, onClose, onCreated }) {
                   </select>
                 </div>
                 <div>
-                  <label className="label mb-1.5 block">Guild</label>
+                  <label className="label mb-1.5 block">Working Group</label>
                   <select value={form.guild} onChange={set("guild")} className="field">
-                    {GUILD_OPTIONS.map((g) => (
+                    {GROUP_OPTIONS.map((g) => (
                       <option key={g} value={g}>{g}</option>
                     ))}
                   </select>
@@ -168,33 +192,33 @@ function ComposerModal({ open, onClose, onCreated }) {
               </div>
 
               <div>
-                <label className="label mb-1.5 block">Executive Summary</label>
+                <label className="label mb-1.5 block">Short Summary</label>
                 <input
                   required
                   minLength={10}
                   value={form.summary}
                   onChange={set("summary")}
-                  placeholder="One crisp sentence summarizing the finding or playbook (min 10 chars)."
+                  placeholder="One clear sentence describing the takeaway or lesson learned."
                   className="field"
                 />
               </div>
 
               <div>
-                <label className="label mb-1.5 block">Dispatch Content</label>
+                <label className="label mb-1.5 block">Full Write-Up</label>
                 <textarea
                   required
                   minLength={10}
-                  rows={5}
+                  rows={6}
                   value={form.body}
                   onChange={set("body")}
-                  placeholder="Share architecture invariants, wave design, review gate catches, or lessons learned…"
+                  placeholder="Walk through your task breakdown, file boundaries, review catches, and results…"
                   className="field leading-6"
                 />
               </div>
 
               <div>
-                <label className="label mb-2 block">Editorial Cover Plate</label>
-                <div className="grid grid-cols-4 gap-2">
+                <label className="label mb-2 block">Cover Image</label>
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                   {COVER_CHOICES.map((img) => {
                     const selected = form.cover === img.src;
                     return (
@@ -202,8 +226,9 @@ function ComposerModal({ open, onClose, onCreated }) {
                         type="button"
                         key={img.id}
                         onClick={() => setForm((f) => ({ ...f, cover: img.src }))}
+                        title={img.title}
                         className={cn(
-                          "relative aspect-[4/3] overflow-hidden rounded-xl border-2 transition-all",
+                          "relative aspect-[4/3] overflow-hidden rounded-lg border-2 transition-all",
                           selected ? "border-sig ring-2 ring-sig/30" : "border-transparent opacity-75 hover:opacity-100",
                         )}
                       >
@@ -218,7 +243,7 @@ function ComposerModal({ open, onClose, onCreated }) {
             <div className="flex justify-end gap-2.5 border-t border-line bg-paper-100/70 px-6 py-4">
               <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
               <button type="submit" disabled={submitting} className="btn-primary">
-                {submitting ? <Spinner /> : <PenSquare className="h-4 w-4" />} Publish Dispatch
+                {submitting ? <Spinner /> : <PenSquare className="h-4 w-4" />} {editing ? "Save Changes" : "Publish Post"}
               </button>
             </div>
           </motion.form>
@@ -233,9 +258,32 @@ export default function Community() {
   const [category, setCategory] = useState("All");
   const [sort, setSort] = useState("recent");
   const [q, setQ] = useState("");
-  const [composerOpen, setComposerOpen] = useState(false);
+  const [composer, setComposer] = useState({ open: false, post: null });
   const [expandedId, setExpandedId] = useState(null);
   const [commentText, setCommentText] = useState({});
+
+  const trendingTags = useMemo(() => {
+    const counts = {};
+    posts.forEach((p) => (p.tags || []).forEach((t) => (counts[t] = (counts[t] || 0) + 1)));
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10);
+  }, [posts]);
+
+  const contributors = useMemo(() => {
+    const seen = new Map();
+    posts.forEach((p) => {
+      const name = p.author?.name;
+      if (name && !seen.has(name)) {
+        seen.set(name, { ...p.author, posts: 1, likes: p.likes || 0 });
+      } else if (name) {
+        const cur = seen.get(name);
+        cur.posts += 1;
+        cur.likes += p.likes || 0;
+      }
+    });
+    return [...seen.values()].slice(0, 5);
+  }, [posts]);
 
   const visible = useMemo(() => {
     const filtered = posts.filter((p) => {
@@ -273,7 +321,7 @@ export default function Community() {
     try {
       const { data } = await api.post(`/community/posts/${postId}/bookmark`);
       updatePost(data);
-      toast.success(data.bookmarked ? "Saved to your reading folio" : "Removed from saved");
+      toast.success(data.bookmarked ? "Saved to bookmarks" : "Removed from bookmarks");
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -283,7 +331,7 @@ export default function Community() {
     try {
       await api.delete(`/community/posts/${postId}`);
       setPosts((list) => list.filter((p) => p.id !== postId));
-      toast.success("Dispatch deleted");
+      toast.success("Post deleted");
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -297,7 +345,7 @@ export default function Community() {
       const { data } = await api.post(`/community/posts/${postId}/comments`, { text });
       updatePost(data);
       setCommentText((c) => ({ ...c, [postId]: "" }));
-      toast.success("Reply posted");
+      toast.success("Comment posted");
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -306,12 +354,12 @@ export default function Community() {
   return (
     <div>
       <PageHeader
-        eyebrow="Archon Collective · Community Hub"
-        title="Engineering Dispatches & Dialogues"
-        description="Read verified post-mortems, review-gate studies, and orchestration playbooks published by builders across the Collective."
+        eyebrow="Engineering Community"
+        title="Engineering Posts & Discussions"
+        description="Practical write-ups, benchmark results, security lessons, and workflow guides shared by engineers running coding agents in production."
         actions={
-          <button type="button" onClick={() => setComposerOpen(true)} className="btn-primary">
-            <PenSquare className="h-4 w-4" /> Publish Dispatch
+          <button type="button" onClick={() => setComposer({ open: true, post: null })} className="btn-primary">
+            <PenSquare className="h-4 w-4" /> Write a Post
           </button>
         }
       />
@@ -338,9 +386,9 @@ export default function Community() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort dispatches" className="field w-auto rounded-full py-2 text-[12.5px]">
-            <option value="recent">Most Recent</option>
-            <option value="popular">Most Appreciated</option>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort posts" className="field w-auto rounded-full py-2 text-[12.5px]">
+            <option value="recent">Newest First</option>
+            <option value="popular">Most Liked</option>
             <option value="discussed">Most Discussed</option>
           </select>
           <label className="relative flex-1 sm:w-64 sm:flex-none">
@@ -348,16 +396,16 @@ export default function Community() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search dispatches or tags…"
+              placeholder="Search posts or tags…"
               className="field rounded-full pl-10"
             />
           </label>
         </div>
       </div>
 
-      <div className="grid gap-7 xl:grid-cols-[minmax(0,1.65fr)_340px]">
-        {/* Main Editorial Feed */}
-        <div className="space-y-6">
+      <div className="grid gap-7 xl:grid-cols-[minmax(0,1.68fr)_340px]">
+        {/* Main Feed */}
+        <div className="space-y-5">
           {loading && !posts.length ? (
             <div className="space-y-4">
               <div className="skeleton h-64" />
@@ -365,8 +413,8 @@ export default function Community() {
             </div>
           ) : !visible.length ? (
             <div className="sheet py-14 text-center">
-              <p className="font-serif text-2xl text-ink">No matching dispatches</p>
-              <p className="mt-2 text-sm text-ink-3">Try clearing your filter or publish the first dispatch on this topic.</p>
+              <p className="font-serif text-2xl text-ink">No matching posts</p>
+              <p className="mt-2 text-sm text-ink-3">Clear your search filter or publish the first write-up on this topic.</p>
               <div className="mt-5 flex justify-center gap-2.5">
                 <button
                   type="button"
@@ -378,8 +426,8 @@ export default function Community() {
                 >
                   Reset Filters
                 </button>
-                <button type="button" onClick={() => setComposerOpen(true)} className="btn-primary btn-sm">
-                  Publish Dispatch
+                <button type="button" onClick={() => setComposer({ open: true, post: null })} className="btn-primary btn-sm">
+                  Write a Post
                 </button>
               </div>
             </div>
@@ -389,15 +437,15 @@ export default function Community() {
               return (
                 <motion.article
                   key={post.id}
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.04, duration: 0.4 }}
+                  transition={{ delay: Math.min(idx * 0.035, 0.25), duration: 0.35 }}
                   className="sheet-interactive overflow-hidden"
                 >
-                  <div className="grid sm:grid-cols-[240px_minmax(0,1fr)]">
+                  <div className="grid sm:grid-cols-[248px_minmax(0,1fr)]">
                     <div className="relative aspect-[16/10] overflow-hidden bg-forest-deep sm:aspect-auto sm:h-full">
                       <img src={post.cover} alt={post.title} className="h-full w-full object-cover transition-transform duration-700 hover:scale-105" />
-                      <span className="absolute left-3 top-3 rounded-full bg-forest-deep/75 px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.14em] text-sig-light backdrop-blur-md">
+                      <span className="absolute left-3 top-3 rounded-full bg-forest-deep/80 px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-sig-light backdrop-blur-md">
                         {post.category}
                       </span>
                     </div>
@@ -426,7 +474,7 @@ export default function Community() {
 
                         <h2
                           onClick={() => setExpandedId(open ? null : post.id)}
-                          className="title mt-4 cursor-pointer text-[24px] leading-snug text-ink transition-colors hover:text-sig-deep"
+                          className="title mt-3.5 cursor-pointer text-[22px] leading-snug text-ink transition-colors hover:text-sig-deep"
                         >
                           {post.title}
                         </h2>
@@ -472,7 +520,7 @@ export default function Community() {
                           <button
                             type="button"
                             onClick={() => toggleBookmark(post.id)}
-                            aria-label="Bookmark dispatch"
+                            aria-label="Save post"
                             className={cn(
                               "grid h-7 w-7 place-items-center rounded-full border transition-colors",
                               post.bookmarked
@@ -483,15 +531,26 @@ export default function Community() {
                             <Bookmark className={cn("h-3.5 w-3.5", post.bookmarked && "fill-current")} />
                           </button>
                           {post.is_owner && (
-                            <button
-                              type="button"
-                              onClick={() => deletePost(post.id)}
-                              aria-label="Delete dispatch"
-                              title="Delete your dispatch"
-                              className="grid h-7 w-7 place-items-center rounded-full border border-line-strong text-ink-3 transition-colors hover:border-stop/40 hover:bg-stop-tint hover:text-stop"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setComposer({ open: true, post })}
+                                aria-label="Edit post"
+                                title="Edit your post"
+                                className="grid h-7 w-7 place-items-center rounded-full border border-line-strong text-ink-3 transition-colors hover:border-ink/40 hover:text-ink"
+                              >
+                                <PencilLine className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deletePost(post.id)}
+                                aria-label="Delete post"
+                                title="Delete your post"
+                                className="grid h-7 w-7 place-items-center rounded-full border border-line-strong text-ink-3 transition-colors hover:border-stop/40 hover:bg-stop-tint hover:text-stop"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
                           )}
                         </div>
 
@@ -500,13 +559,13 @@ export default function Community() {
                           onClick={() => setExpandedId(open ? null : post.id)}
                           className="font-mono text-[11px] uppercase tracking-wider text-sig-deep hover:underline"
                         >
-                          {open ? "Collapse thread" : "Read full dispatch →"}
+                          {open ? "Hide full post" : "Read full post →"}
                         </button>
                       </div>
                     </div>
                   </div>
 
-                  {/* Expanded Full Dispatch & Live Comments Thread */}
+                  {/* Expanded Full Post & Comments */}
                   <AnimatePresence>
                     {open && (
                       <motion.div
@@ -519,7 +578,7 @@ export default function Community() {
                           <div className="whitespace-pre-line text-[14.5px] leading-7 text-ink-2">{post.body}</div>
 
                           <div className="border-t border-line pt-5">
-                            <div className="label mb-3">Collective Discussion ({post.comments?.length || 0})</div>
+                            <div className="label mb-3">Discussion ({post.comments?.length || 0})</div>
                             <div className="space-y-3">
                               {(post.comments || []).map((c) => (
                                 <div key={c.id} className="rounded-xl border border-line bg-paper-50 p-3.5">
@@ -537,7 +596,7 @@ export default function Community() {
                                 </div>
                               ))}
                               {!post.comments?.length && (
-                                <p className="text-sm text-ink-3">No comments yet. Start the architectural review below.</p>
+                                <p className="text-sm text-ink-3">No replies yet. Add a question or share how your team handles this.</p>
                               )}
                             </div>
 
@@ -545,7 +604,7 @@ export default function Community() {
                               <input
                                 value={commentText[post.id] || ""}
                                 onChange={(e) => setCommentText((c) => ({ ...c, [post.id]: e.target.value }))}
-                                placeholder="Add a technical insight or question…"
+                                placeholder="Write a reply…"
                                 className="field flex-1 rounded-full"
                               />
                               <button type="submit" className="btn-primary shrink-0 px-4">
@@ -563,20 +622,69 @@ export default function Community() {
           )}
         </div>
 
-        {/* Right Collective Rail */}
-        <aside className="space-y-6">
+        {/* Structured Right Sidebar */}
+        <aside className="space-y-5">
           <VideoShowcase
             src={SHOWCASE_VIDEOS.community.src}
             poster={SHOWCASE_VIDEOS.community.poster}
-            eyebrow="Collective Film"
-            title="Builder Showcase Reel"
+            eyebrow="Community Reel"
+            title="Engineering Hub"
             duration={SHOWCASE_VIDEOS.community.duration}
+            compact
           />
 
           <div className="sheet overflow-hidden">
             <div className="sheet-head">
-              <span className="label text-ink">Quick Links</span>
-              <span className="label text-sig-deep">Collective</span>
+              <span className="label text-ink">Trending Topics</span>
+              <Hash className="h-3.5 w-3.5 text-sig-deep" />
+            </div>
+            <div className="flex flex-wrap gap-1.5 p-4">
+              {trendingTags.map(([tag, count]) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setQ(q === tag ? "" : tag)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] transition-colors",
+                    q === tag
+                      ? "border-forest bg-forest text-paper-50"
+                      : "border-line-strong bg-paper-50 text-ink-2 hover:border-forest hover:text-ink",
+                  )}
+                >
+                  <span>{tag}</span>
+                  <span className={cn("text-[10px]", q === tag ? "text-sig-light" : "text-ink-4")}>{count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="sheet overflow-hidden">
+            <div className="sheet-head">
+              <span className="label text-ink">Active Contributors</span>
+              <span className="label">top authors</span>
+            </div>
+            <div className="divide-y divide-line">
+              {contributors.map((a) => (
+                <div key={a.name} className="flex items-center gap-3 px-4 py-3">
+                  <span
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-[11px] font-semibold text-paper-50"
+                    style={{ background: a.tone || "#14533C" }}
+                  >
+                    {a.initials}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold text-ink">{a.name}</div>
+                    <div className="truncate text-[11.5px] text-ink-3">{a.role}</div>
+                  </div>
+                  <span className="font-mono text-[10.5px] text-ink-4">{a.likes} ♥</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="sheet overflow-hidden">
+            <div className="sheet-head">
+              <span className="label text-ink">Explore More</span>
             </div>
             <div className="divide-y divide-line">
               <Link to="/app/blueprints" className="group flex items-center justify-between px-5 py-4 transition-colors hover:bg-paper-100/70">
@@ -586,7 +694,7 @@ export default function Community() {
                   </span>
                   <div>
                     <div className="text-[14px] font-semibold text-ink">Blueprints Library</div>
-                    <div className="text-[12px] text-ink-3">Verified multi-agent templates</div>
+                    <div className="text-[12px] text-ink-3">Reusable multi-agent templates</div>
                   </div>
                 </div>
                 <ArrowRight className="h-4 w-4 text-ink-4 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
@@ -597,32 +705,24 @@ export default function Community() {
                     <Users className="h-4 w-4" />
                   </span>
                   <div>
-                    <div className="text-[14px] font-semibold text-ink">Guilds &amp; Fellows</div>
-                    <div className="text-[12px] text-ink-3">Join 6 domain engineering guilds</div>
+                    <div className="text-[14px] font-semibold text-ink">Working Groups</div>
+                    <div className="text-[12px] text-ink-3">Join 6 domain engineering groups</div>
                   </div>
                 </div>
                 <ArrowRight className="h-4 w-4 text-ink-4 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
               </Link>
             </div>
           </div>
-
-          <div className="sheet overflow-hidden p-4">
-            <div className="label mb-3">Visual Monograph Preview</div>
-            <div className="grid grid-cols-3 gap-2">
-              {EDITORIAL_GALLERY.slice(4, 13).map((item) => (
-                <div key={item.id} className="aspect-square overflow-hidden rounded-lg bg-forest-deep" title={item.title}>
-                  <img src={item.src} alt={item.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 hover:scale-110" />
-                </div>
-              ))}
-            </div>
-          </div>
         </aside>
       </div>
 
       <ComposerModal
-        open={composerOpen}
-        onClose={() => setComposerOpen(false)}
-        onCreated={(post) => setPosts((list) => [post, ...list])}
+        open={composer.open}
+        initialPost={composer.post}
+        onClose={() => setComposer({ open: false, post: null })}
+        onSaved={(saved, wasEdit) =>
+          setPosts((list) => (wasEdit ? list.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...list]))
+        }
       />
     </div>
   );

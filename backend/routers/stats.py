@@ -2,7 +2,7 @@
 import uuid
 from fastapi import APIRouter, Depends
 
-from backend import graph
+from backend import config, graph
 from backend.activity import log_event, now_iso
 from backend.auth import get_current_user
 from backend.database import db
@@ -16,20 +16,31 @@ async def command_center(current_user=Depends(get_current_user)):
     uid = current_user["id"]
     missions = await db.missions.find({"user_id": uid}, order=("created_at", True), limit=200)
     units = await db.units.find({"user_id": uid}, limit=5000)
-    events = await db.events.find({"user_id": uid}, order=("created_at", True), limit=16)
+    events = await db.events.find({"user_id": uid}, order=("created_at", True), limit=24)
     vault_count = await db.vault.count({"user_id": uid})
 
+    mission_titles = {m["id"]: m.get("title") or "Untitled mission" for m in missions}
     by_mission: dict = {}
     for u in units:
         by_mission.setdefault(u.get("project_id"), []).append(u)
+
+    # Annotate ready/blocked state per mission so Command Center can surface actionable units
+    for m_units in by_mission.values():
+        graph.annotate_states(m_units)
+
     serialized = [serialize(m, by_mission.get(m["id"], [])) for m in missions]
 
     status = {s: 0 for s in ("todo", "in_progress", "review", "done")}
     agents: dict = {}
     verdicts = {"PASS": 0, "NEEDS CHANGES": 0, "FAIL": 0}
     est = spent = actual = 0
+    in_review = []
+    ready_queue = []
+    needs_fix = []
+
     for u in units:
-        status[u.get("status", "todo")] = status.get(u.get("status", "todo"), 0) + 1
+        st = u.get("status", "todo")
+        status[st] = status.get(st, 0) + 1
         meta = unit_meta(u)
         agent = meta.get("agent", "claude-code")
         agents[agent] = agents.get(agent, 0) + 1
@@ -37,11 +48,31 @@ async def command_center(current_user=Depends(get_current_user)):
         act = int(meta.get("actual_tokens") or 0)
         est += tokens
         actual += act
-        if u.get("status") == "done":
+        if st == "done":
             spent += act or tokens
-        verdict = (meta.get("review") or {}).get("verdict")
+        rev = meta.get("review") or {}
+        verdict = rev.get("verdict")
         if verdict in verdicts:
             verdicts[verdict] += 1
+
+        item = {
+            "id": u["id"],
+            "mission_id": u.get("project_id"),
+            "mission_title": mission_titles.get(u.get("project_id"), "Mission"),
+            "key": meta.get("key") or "U1",
+            "title": u.get("title", ""),
+            "status": st,
+            "wave": u.get("sprint", 1),
+            "agent": agent,
+            "risk": u.get("priority", "medium"),
+            "verdict": verdict,
+        }
+        if st == "review":
+            in_review.append(item)
+        elif u.get("ready"):
+            ready_queue.append(item)
+        if verdict in ("FAIL", "NEEDS CHANGES") and st != "done":
+            needs_fix.append(item)
 
     return {
         "missions": len(missions),
@@ -53,6 +84,17 @@ async def command_center(current_user=Depends(get_current_user)):
         "reviews": verdicts,
         "vault_docs": vault_count,
         "recent_missions": serialized[:6],
+        "attention": {
+            "in_review": in_review[:8],
+            "ready": ready_queue[:8],
+            "needs_fix": needs_fix[:8],
+        },
+        "runtime": {
+            "data": db.backend,
+            "ai": config.AI_PROVIDER,
+            "model": config.DEFAULT_MODEL if config.AI_PROVIDER == "openrouter" else "local-deterministic",
+            "auth": "clerk" if config.CLERK_JWKS_URL else "demo",
+        },
         "activity": [
             {"type": e.get("type"), "text": e.get("query"), "at": e.get("created_at")} for e in events
         ],

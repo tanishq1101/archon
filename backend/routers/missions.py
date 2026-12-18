@@ -317,3 +317,52 @@ async def dispatch_ready_wave(mission_id: str, current_user=Depends(get_current_
         "handoff": handoff_markdown(mission, batch),
         "units": [serialize_unit(u) for u in sorted(refreshed, key=lambda u: (u.get("sprint", 1), unit_meta(u).get("key", "")))],
     }
+
+
+@router.post("/{mission_id}/duplicate", status_code=201)
+async def duplicate_mission(mission_id: str, current_user=Depends(get_current_user)):
+    """Clone an existing mission charter and its work graph into a fresh copy."""
+    uid = current_user["id"]
+    orig = await get_owned(mission_id, uid)
+    orig_units = await load_units(mission_id, uid)
+    now = now_iso()
+    new_id = str(uuid.uuid4())
+    meta = dict(orig.get("meta") or {})
+    meta["updated_at"] = now
+    clone = {
+        "id": new_id,
+        "user_id": uid,
+        "title": f"{orig.get('title') or 'Mission'} (Copy)"[:120],
+        "description": orig.get("description") or "",
+        "idea": orig.get("idea") or "",
+        "ai_blueprint": orig.get("ai_blueprint") or "",
+        "tech_stack": list(orig.get("tech_stack") or []),
+        "status": "planned" if orig_units else ("specced" if orig.get("ai_blueprint") else "draft"),
+        "created_at": now,
+        "meta": meta,
+    }
+    await db.missions.insert(clone)
+    new_units = []
+    for u in orig_units:
+        umeta = dict(unit_meta(u))
+        umeta.pop("review", None)
+        umeta["actual_tokens"] = 0
+        new_units.append({
+            "id": str(uuid.uuid4()),
+            "user_id": uid,
+            "project_id": new_id,
+            "title": u.get("title", ""),
+            "description": u.get("description", ""),
+            "status": "todo",
+            "priority": u.get("priority", "medium"),
+            "story_points": u.get("story_points", 3),
+            "sprint": u.get("sprint", 1),
+            "type": u.get("type", "feature"),
+            "created_at": now,
+            "meta": umeta,
+        })
+    if new_units:
+        await db.units.insert_many(new_units)
+    await log_event(uid, "mission.created", f"Duplicated: {clone['title']}")
+    return serialize(clone, new_units)
+

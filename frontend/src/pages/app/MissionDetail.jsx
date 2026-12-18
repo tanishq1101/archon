@@ -660,6 +660,16 @@ export default function MissionDetail() {
     }
   };
 
+  const duplicateMission = async () => {
+    try {
+      const { data: copy } = await api.post(`/missions/${id}/duplicate`);
+      toast.success(`Duplicated "${mission.title}"`);
+      navigate(`/app/missions/${copy.id}`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
   const remove = async () => {
     await api.delete(`/missions/${id}`);
     toast.success("Mission deleted");
@@ -681,7 +691,7 @@ export default function MissionDetail() {
   if (!mission) return null;
 
   const tabs = [
-    ["spec", "Charter", ScrollText],
+    ["spec", "Spec", ScrollText],
     ["graph", "Work Graph", Network],
     ["board", "Execution Board", Kanban],
   ];
@@ -689,14 +699,14 @@ export default function MissionDetail() {
   return (
     <div>
       <Link to="/app/missions" className="mb-4 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-3 hover:text-ink">
-        <ArrowLeft className="h-3.5 w-3.5" /> Missions Portfolio
+        <ArrowLeft className="h-3.5 w-3.5" /> All Missions
       </Link>
 
-      <div className="flex flex-col gap-5 border-b border-line pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="space-y-4 border-b border-line pb-6">
         <div className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center gap-2.5">
             <PhaseBadge phase={mission.phase} />
-            <span className="label">Charter · {units.length} work units</span>
+            <span className="label">Mission · {units.length} work units</span>
           </div>
           {editingTitle ? (
             <input
@@ -704,11 +714,11 @@ export default function MissionDetail() {
               defaultValue={mission.title}
               onBlur={(e) => saveTitle(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-              className="title w-full min-w-0 border-b-2 border-sig bg-transparent text-[38px] text-ink focus:outline-none md:text-[48px]"
+              className="title w-full min-w-0 border-b-2 border-sig bg-transparent text-[36px] text-ink focus:outline-none md:text-[44px]"
             />
           ) : (
             <div className="flex items-center gap-3">
-              <h1 className="title cursor-text text-[38px] text-ink md:text-[48px]" onDoubleClick={() => setEditingTitle(true)} title="Double-click to rename">
+              <h1 className="title cursor-text text-[36px] text-ink md:text-[44px]" onDoubleClick={() => setEditingTitle(true)} title="Double-click to rename">
                 {mission.title}
               </h1>
               <button
@@ -722,27 +732,32 @@ export default function MissionDetail() {
               </button>
             </div>
           )}
-          <p className="mt-3 max-w-3xl text-[15px] leading-7 text-ink-2">{mission.description || mission.intent}</p>
-          <div className="mt-3.5 flex flex-wrap gap-1.5">
+          <p className="mt-2.5 max-w-4xl text-[15px] leading-7 text-ink-2">{mission.description || mission.intent}</p>
+        </div>
+        <div className="flex flex-col gap-3 pt-1 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap gap-1.5">
             {mission.stack.map((s) => (
               <span key={s} className="chip">{s}</span>
             ))}
-            {mission.repo && <span className="chip">{mission.repo}</span>}
+            {mission.repo && <span className="chip whitespace-nowrap">{mission.repo}</span>}
           </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <button className="btn-ghost" onClick={() => setSettingsOpen(true)}>
-            <SlidersHorizontal className="h-4 w-4" /> Settings
-          </button>
-          <button className="btn-ghost" onClick={() => setPublishOpen(true)} disabled={!mission.spec}>
-            <Share2 className="h-4 w-4" /> Share Blueprint
-          </button>
-          <button className="btn-ghost" onClick={exportHandoff} disabled={!mission.spec}>
-            <Download className="h-4 w-4" /> Handoff
-          </button>
-          <button className="btn-danger h-10 w-10 p-0" onClick={() => setConfirmDelete(true)} aria-label="Delete mission">
-            <Trash2 className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button className="btn-ghost btn-sm" onClick={() => setSettingsOpen(true)}>
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Settings
+            </button>
+            <button className="btn-ghost btn-sm" onClick={duplicateMission} title="Clone this mission and work graph">
+              <Copy className="h-3.5 w-3.5" /> Duplicate
+            </button>
+            <button className="btn-ghost btn-sm" onClick={() => setPublishOpen(true)} disabled={!mission.spec}>
+              <Share2 className="h-3.5 w-3.5" /> Share Blueprint
+            </button>
+            <button className="btn-ghost btn-sm" onClick={exportHandoff} disabled={!mission.spec}>
+              <Download className="h-3.5 w-3.5" /> Handoff
+            </button>
+            <button className="btn-danger h-8 w-8 p-0" onClick={() => setConfirmDelete(true)} aria-label="Delete mission">
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 

@@ -81,3 +81,45 @@ def test_blueprints_and_guilds(client):
     assert pub.status_code == 201
     assert pub.json()["title"] == "Realtime Fraud Scoring Mesh"
 
+
+def test_post_edit_delete_trending_tags_and_unique_covers(client):
+    overview = client.get("/api/community/overview").json()
+    assert len(overview.get("trending_tags", [])) >= 4
+
+    # Verify seeded posts, blueprints, guilds, and fellows have zero duplicate cover images
+    posts = client.get("/api/community/posts", headers=USER_A).json()
+    blueprints = client.get("/api/community/blueprints", headers=USER_A).json()
+    gdata = client.get("/api/community/guilds", headers=USER_A).json()
+    seeded_covers = (
+        [p["cover"] for p in posts if p["id"].startswith("post-0")]
+        + [b["cover"] for b in blueprints if b["id"].startswith("bp-0")]
+        + [g["cover"] for g in gdata["guilds"]]
+        + [f["cover"] for f in gdata["fellows"]]
+    )
+    assert len(seeded_covers) == len(set(seeded_covers)), f"Duplicate seeded covers found: {seeded_covers}"
+
+    created = client.post(
+        "/api/community/posts",
+        json={
+            "title": "Initial Agent Caching Benchmarks",
+            "summary": "Measuring prompt cache hit rates across 20 mission runs.",
+            "body": "Original benchmark notes and timing tables.",
+            "category": "Benchmarks",
+            "tags": ["Caching", "Benchmarks"],
+            "cover": "/images/eng-server-racks.jpg",
+        },
+        headers=USER_A,
+    ).json()
+
+    edited = client.put(
+        f"/api/community/posts/{created['id']}",
+        json={"title": "Updated Agent Caching Benchmarks", "tags": ["Caching", "Tokens"]},
+        headers=USER_A,
+    )
+    assert edited.status_code == 200
+    assert edited.json()["title"] == "Updated Agent Caching Benchmarks"
+    assert edited.json()["tags"] == ["Caching", "Tokens"]
+
+    deleted = client.delete(f"/api/community/posts/{created['id']}", headers=USER_A)
+    assert deleted.status_code == 200
+

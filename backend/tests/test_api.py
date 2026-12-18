@@ -161,3 +161,52 @@ def test_wave_dispatch_collisions_and_seed_demo(client):
     assert patched.status_code == 200
     assert patched.json()["actual_tokens"] == 42000
 
+
+def test_duplicate_mission_vault_export_and_stats_attention(client):
+    m = make_mission(client, title="Billing Sync")
+    u1 = client.post("/api/units", json={"mission_id": m["id"], "title": "Schema"}, headers=USER_A).json()
+    u2 = client.post("/api/units", json={"mission_id": m["id"], "title": "Webhook", "depends_on": [u1["key"]]}, headers=USER_A).json()
+
+    # Duplicate mission clones units and resets status/review
+    dup = client.post(f"/api/missions/{m['id']}/duplicate", headers=USER_A)
+    assert dup.status_code == 201, dup.text
+    dup_id = dup.json()["id"]
+    assert dup.json()["title"].endswith("(Copy)")
+    dup_detail = client.get(f"/api/missions/{dup_id}", headers=USER_A).json()
+    assert len(dup_detail["units"]) == 2
+    assert {u["title"] for u in dup_detail["units"]} == {"Schema", "Webhook"}
+    assert all(u["status"] == "todo" for u in dup_detail["units"])
+
+    # Stats returns live runtime info and attention queues
+    client.patch(f"/api/units/{u1['id']}", json={"status": "review"}, headers=USER_A)
+    stats = client.get("/api/stats", headers=USER_A).json()
+    assert "runtime" in stats and stats["runtime"]["data"] in {"memory", "supabase"}
+    assert "attention" in stats
+    assert any(item["id"] == u1["id"] for item in stats["attention"]["in_review"])
+    assert any(item["mission_id"] == dup_id for item in stats["attention"]["ready"])
+
+    # Vault export returns combined markdown
+    client.post("/api/vault", json={"title": "API Error Format", "content": "Always return `{ error, code }` JSON payloads.", "kind": "convention"}, headers=USER_A)
+    exported = client.get("/api/vault/export", headers=USER_A)
+    assert exported.status_code == 200
+    assert "API Error Format" in exported.text
+    assert "{ error, code }" in exported.text
+
+    # Context file extracts actual conventions rather than placeholder TODOs
+    agents_md = sse_text(client.post("/api/ai/context-file", json={}, headers=USER_A).text)
+    assert "API Error Format" in agents_md
+    assert "# TODO" not in agents_md
+
+
+def test_review_gate_accepts_plain_code_snippet(client):
+    code = (
+        "def charge_invoice(tenant_id: str, amount_cents: int):\n"
+        "    assert amount_cents > 0\n"
+        "    return {'tenant_id': tenant_id, 'amount_cents': amount_cents}\n"
+        "def test_charge_invoice():\n"
+        "    assert charge_invoice('t1', 500)['amount_cents'] == 500\n"
+    )
+    text = sse_text(client.post("/api/ai/review", json={"diff": code}, headers=USER_A).text)
+    assert text.startswith("VERDICT: PASS")
+    assert "code snippet" in text
+

@@ -4,6 +4,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from backend import retrieval
@@ -56,6 +57,23 @@ async def user_docs(user_id: str, mission_id: Optional[str] = None, limit: int =
 @router.get("")
 async def list_docs(mission_id: Optional[str] = None, current_user=Depends(get_current_user)):
     return [serialize(d) for d in await user_docs(current_user["id"], mission_id)]
+
+
+@router.get("/export", response_class=PlainTextResponse)
+async def export_vault(mission_id: Optional[str] = None, current_user=Depends(get_current_user)):
+    """Export all vault documents as a single structured Markdown archive."""
+    docs = await user_docs(current_user["id"], mission_id)
+    sections = ["# Archon Context Vault Export", "", f"Exported {len(docs)} record(s).", ""]
+    for d in docs:
+        sections += [
+            "---",
+            "",
+            f"## {d.get('title', 'Untitled')} (`{d.get('source_type', 'text')}`)",
+            "",
+            d.get("content", ""),
+            "",
+        ]
+    return PlainTextResponse("\n".join(sections), media_type="text/markdown")
 
 
 @router.post("", status_code=201)

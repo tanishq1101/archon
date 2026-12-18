@@ -384,16 +384,33 @@ export default function Vault() {
     }
   };
 
+  const exportAll = async () => {
+    try {
+      const res = await api.get("/vault/export", { responseType: "text" });
+      download("archon-context-vault.md", res.data);
+      toast.success("Exported Context Vault archive");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
   return (
     <div>
       <PageHeader
-        eyebrow={`Institutional Memory · ${docs.length} records`}
+        eyebrow={`Team Memory · ${docs.length} records`}
         title="Context Vault"
-        description="Architecture decisions, API contracts, conventions, and runbooks that ground every specification and compile into AGENTS.md."
+        description="Architecture decisions, API contracts, conventions, and runbooks that ground every mission spec and compile into AGENTS.md."
         actions={
-          <button className="btn-primary" onClick={() => setEditor({ open: true, doc: null })}>
-            <Plus className="h-4 w-4" /> Add Record
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {docs.length > 0 && (
+              <button className="btn-ghost" onClick={exportAll}>
+                <Download className="h-4 w-4" /> Export All (.md)
+              </button>
+            )}
+            <button className="btn-primary" onClick={() => setEditor({ open: true, doc: null })}>
+              <Plus className="h-4 w-4" /> Add Record
+            </button>
+          </div>
         }
       />
 

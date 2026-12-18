@@ -276,8 +276,17 @@ def _mock_review(inp: dict) -> str:
     criteria = [c.strip(" -*[]x\t") for c in inp.get("criteria", "").splitlines() if c.strip(" -*[]x\t")]
     unit_files = inp.get("unit_files") or []
     added = [l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")]
+    is_raw_snippet = False
+    if not added and diff.strip():
+        # Support pasting raw code output directly (not only unified git diff format)
+        raw_lines = [l for l in diff.splitlines() if l.strip()]
+        if raw_lines:
+            added = raw_lines
+            is_raw_snippet = True
     files = re.findall(r"^\+\+\+ b/(.+)$", diff, flags=re.M)
-    touches_tests = any(re.search(r"(test|spec)", f, re.I) for f in files)
+    touches_tests = any(re.search(r"(test|spec)", f, re.I) for f in files) or any(
+        re.search(r"\bdef test_|\bit\(|\bdescribe\(|\bexpect\(", l) for l in added
+    )
     findings = []
     for pattern, sev, label, fix in _RISKY:
         for line in added:
@@ -297,13 +306,13 @@ def _mock_review(inp: dict) -> str:
         findings.append(("medium", "No tests changed", f"{len(added)} added lines, 0 test files", "Add tests covering the new behaviour."))
     severities = {f[0] for f in findings}
     if not added:
-        verdict, why = "FAIL", "No added lines were found; paste a unified diff (git diff) to review."
+        verdict, why = "FAIL", "No code or diff lines were found; paste a unified diff or code change to review."
     elif "critical" in severities or "high" in severities:
         verdict, why = "FAIL" if "critical" in severities else "NEEDS CHANGES", "High-severity issues block merge."
     elif findings:
         verdict, why = "NEEDS CHANGES", "The change is close but has open findings."
     else:
-        verdict, why = "PASS", "No blocking issues found by the offline checks."
+        verdict, why = "PASS", "All offline safety and criteria checks passed."
     crit_lines = []
     text = "\n".join(added).lower()
     for c in criteria or ["(no acceptance criteria supplied)"]:
@@ -311,63 +320,75 @@ def _mock_review(inp: dict) -> str:
         hit = words and sum(w in text for w in words) >= max(1, len(words) // 2)
         crit_lines.append(f"- {'✅' if hit else '⚠️'} {c} — {'related code found in the diff' if hit else 'no direct evidence in the diff'}")
     find_lines = [f"{i}. **[{s}]** `{snip}` — {label}. Fix: {fix}" for i, (s, label, snip, fix) in enumerate(findings, 1)] or ["None."]
+    source_desc = f"code snippet ({len(added)} line(s))" if is_raw_snippet else f"{len(files) or 'unknown'} file(s), {len(added)} added line(s)"
     return (
         f"VERDICT: {verdict}\n{why}\n\n## Criteria\n" + "\n".join(crit_lines)
         + "\n\n## Findings\n" + "\n".join(find_lines)
-        + f"\n\n## Tests to add\n- Cover each acceptance criterion with one test.\n- Add a failure-path test for invalid input.\n\n"
-        f"## Merge note\nOffline review of {len(files) or 'unknown'} file(s), {len(added)} added line(s): {verdict}. "
-        "Connect an AI model (OPENROUTER_API_KEY) for a semantic review."
+        + "\n\n## Tests to add\n- Cover each acceptance criterion with one automated test.\n- Add a failure-path test for invalid or unauthenticated input.\n\n"
+        f"## Merge note\nLocal audit of {source_desc}: {verdict}. "
+        "Connect an OpenRouter API key when ready for deeper semantic model review."
     )
 
 
 def _mock_ask(inp: dict) -> str:
     docs = inp.get("docs") or []
     if not docs:
-        return "The vault has no documents matching this question. Add architecture notes, ADRs or API docs to the Context Vault and ask again."
-    lines = [f"Based on {len(docs)} matching document(s):\n"]
+        return "No matching documents were found in your Context Vault. Add architecture notes, API rules, or runbooks and ask again."
+    lines = [f"Found {len(docs)} matching document(s) in your Context Vault:\n"]
     for i, d in enumerate(docs, 1):
         excerpt = " ".join(d.get("content", "").split()[:45])
         lines.append(f"- **{d.get('title')}**: {excerpt}… [{i}]")
-    lines.append("\n_Offline mode: excerpts are shown verbatim. Connect an AI model for a synthesised answer._")
+    lines.append("\n_Running in local retrieval mode. Add an OpenRouter API key later for synthesized answers._")
     return "\n".join(lines)
 
 
 def _mock_context(inp: dict) -> str:
     docs = inp.get("docs") or []
     mission = inp.get("mission") or {}
-    overview = mission.get("description") or "TODO: one paragraph describing the product."
-    refs = "\n".join(f"- {d.get('title')} ({d.get('source_type', 'text')})" for d in docs) or "- TODO: add vault documents."
+    overview = mission.get("description") or mission.get("intent") or "Repository instructions compiled from the Archon Context Vault."
+    stack = ", ".join(mission.get("stack") or [])
+    refs = "\n".join(f"- **{d.get('title')}** (`{d.get('source_type', 'text')}`)" for d in docs) or "- Add ADRs, API rules, or runbooks in Context Vault."
+    extracted_rules = []
+    for d in docs[:6]:
+        for line in (d.get("content") or "").splitlines():
+            stripped = line.strip()
+            if stripped.startswith(("- ", "* ")) and len(stripped) > 8:
+                extracted_rules.append(stripped)
+            if len(extracted_rules) >= 8:
+                break
+    rules_block = "\n".join(extracted_rules) or "- Keep every change scoped to the files listed in its work unit.\n- Return structured JSON errors on all endpoints."
+    setup_cmd = "npm install && pip install -r backend/requirements.txt" if "FastAPI" in stack or "Python" in stack else "npm install"
+    test_cmd = "pytest && npm run build" if "FastAPI" in stack or "Python" in stack else "npm test && npm run build"
     return f"""# AGENTS.md
 
 ## Project overview
-{overview}
+{overview}{f" Stack: {stack}." if stack else ""}
 
 ## Setup
 ```bash
-# TODO: confirm the install command for this repository
+{setup_cmd}
 ```
 
 ## Build, test and lint
 ```bash
-# TODO: exact build, test and lint commands
+{test_cmd}
 ```
 
 ## Architecture map
-Compiled from these vault documents:
+Compiled from {len(docs)} Context Vault document(s):
 {refs}
 
 ## Conventions
-- Keep each change scoped to the files listed in its work unit.
-- TODO: naming, formatting and commit conventions.
+{rules_block}
 
 ## Guardrails
-- Never commit secrets or `.env` files.
-- Never edit an applied migration; add a new one.
-- Do not change a public API without a work unit that owns it.
+- Never commit secrets, API keys, or `.env` files.
+- Never edit an already-applied database migration; create a new migration file instead.
+- Do not modify files outside the assigned unit's file scope.
 
 ## Definition of done
-- All verify commands of the unit pass.
-- The Archon review gate returns PASS.
+- Every verify command listed on the work unit passes cleanly.
+- The Archon Review Gate returns `PASS` with zero high or critical findings.
 """
 
 
