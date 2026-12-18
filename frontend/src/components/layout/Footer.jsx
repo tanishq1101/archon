@@ -5,6 +5,7 @@ const COLS = [
   [
     "Platform",
     [
+      ["3D Walkthrough", "/#hero-3d"],
       ["Thesis & Mandate", "/#thesis"],
       ["Architecture Reel", "/#architecture"],
       ["Editorial Gallery", "/#gallery"],

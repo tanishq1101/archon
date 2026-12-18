@@ -1,10 +1,13 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Layers, MessageSquareHeart, Plus, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Layers, MessageSquareHeart, Plus, Sparkles, Users } from "lucide-react";
+import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { CountUp, Meter } from "@/components/common/Numbers";
 import { PhaseBadge } from "@/components/common/Badges";
-import { ErrorNote, PageHeader } from "@/components/common/States";
+import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
 import VideoShowcase from "@/components/common/VideoShowcase";
 import { AGENTS, SHOWCASE_VIDEOS, STATUSES } from "@/lib/constants";
 import { formatTokens, timeAgo } from "@/lib/format";
@@ -41,38 +44,73 @@ function MetricCard({ label, value, sub, children, accent = false }) {
   );
 }
 
-function OnboardingRibbon() {
+function OnboardingRibbon({ onSeed, seeding }) {
   const steps = [
     ["01", "Curate Context Vault", "Store ADRs, API rules, and runbooks to ground every agent.", "/app/vault", "/images/blueprint-knowledge.jpg"],
     ["02", "Launch a Mission", "Compile a sentence of intent into a verifiable charter.", "/app/missions/new", "/images/orchestration-studio.jpg"],
-    ["03", "Clone a Blueprint", "Start from 8 community-verified multi-agent playbooks.", "/app/blueprints", "/images/blueprint-distributed.jpg"],
+    ["03", "Clone a Blueprint", "Start from community-verified multi-agent playbooks.", "/app/blueprints", "/images/blueprint-distributed.jpg"],
     ["04", "Gate Every Diff", "Run deterministic checks before merging agent output.", "/app/review", "/images/blueprint-security.jpg"],
   ];
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {steps.map(([num, title, body, to, img]) => (
-        <Link key={title} to={to} className="sheet-interactive group overflow-hidden p-2.5">
-          <div className="media-frame aspect-[16/10]">
-            <img src={img} alt={title} loading="lazy" />
-            <span className="absolute left-3 top-3 rounded-full bg-forest-deep/75 px-2.5 py-0.5 font-mono text-[10px] text-sig-light backdrop-blur-md">
-              Step {num}
-            </span>
-          </div>
-          <div className="p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-serif text-[19px] text-ink group-hover:text-sig-deep">{title}</span>
-              <ArrowUpRight className="h-4 w-4 text-ink-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sig-deep" />
+    <div className="space-y-4">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-sig/35 bg-forest px-6 py-5 text-paper-50 sm:flex-row sm:items-center">
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">Instant Interactive Walkthrough</div>
+          <div className="mt-1 font-serif text-2xl">Explore a live executing mission in one click</div>
+          <p className="mt-1 text-[13.5px] text-paper-200/80">
+            Seeds a full multi-tenant billing mission (8 units across 3 waves, critical path, review verdict, and 3 Context Vault ADRs).
+          </p>
+        </div>
+        <button type="button" onClick={onSeed} disabled={seeding} className="btn-signal shrink-0 px-6">
+          {seeding ? <Spinner /> : <Sparkles className="h-4 w-4" />} Load Sample Workspace
+        </button>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {steps.map(([num, title, body, to, img]) => (
+          <Link key={title} to={to} className="sheet-interactive group overflow-hidden p-2.5">
+            <div className="media-frame aspect-[16/10]">
+              <img src={img} alt={title} loading="lazy" />
+              <span className="absolute left-3 top-3 rounded-full bg-forest-deep/75 px-2.5 py-0.5 font-mono text-[10px] text-sig-light backdrop-blur-md">
+                Step {num}
+              </span>
             </div>
-            <p className="mt-1 text-[12.5px] leading-5 text-ink-3">{body}</p>
-          </div>
-        </Link>
-      ))}
+            <div className="p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-serif text-[19px] text-ink group-hover:text-sig-deep">{title}</span>
+                <ArrowUpRight className="h-4 w-4 text-ink-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sig-deep" />
+              </div>
+              <p className="mt-1 text-[12.5px] leading-5 text-ink-3">{body}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }
 
 export default function CommandCenter() {
-  const { data, loading, error } = useResource("/stats");
+  const navigate = useNavigate();
+  const { data, loading, error, reload } = useResource("/stats");
+  const [seeding, setSeeding] = useState(false);
+
+  const seedWorkspace = async () => {
+    setSeeding(true);
+    try {
+      const res = await api.post("/stats/seed-demo");
+      await reload();
+      toast.success("Sample workspace loaded", {
+        description: `${res.data.units_created} units & ${res.data.vault_docs_created} vault ADRs ready.`,
+        action: {
+          label: "Open Mission",
+          onClick: () => navigate(`/app/missions/${res.data.mission_id}`),
+        },
+      });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const units = data?.units || {};
   const total = data?.units_total || 0;
@@ -91,6 +129,11 @@ export default function CommandCenter() {
         description="Portfolio telemetry across active missions, parallel agent waves, review verdicts, and the Collective."
         actions={
           <div className="flex flex-wrap gap-2.5">
+            {!data?.missions && (
+              <button type="button" onClick={seedWorkspace} disabled={seeding} className="btn-signal">
+                {seeding ? <Spinner /> : <Sparkles className="h-4 w-4" />} Load Sample
+              </button>
+            )}
             <Link to="/app/blueprints" className="btn-ghost">
               <Layers className="h-4 w-4" /> Blueprints
             </Link>
@@ -115,7 +158,7 @@ export default function CommandCenter() {
               accent
               label="Active Missions"
               value={<CountUp value={data?.active_missions || 0} />}
-              sub={`${data?.missions || 0} total charters`}
+              sub={`${data?.missions || 0} total charters · ${data?.vault_docs || 0} vault docs`}
             />
             <MetricCard
               label="Units in Flight"
@@ -128,11 +171,11 @@ export default function CommandCenter() {
             <MetricCard
               label="Tokens Verified"
               value={<CountUp value={data?.tokens?.done || 0} format={(v) => formatTokens(Math.round(v))} />}
-              sub={`of ${formatTokens(data?.tokens?.estimated || 0)} estimated`}
+              sub={`of ${formatTokens(data?.tokens?.estimated || 0)} est.${data?.tokens?.actual ? ` · ${formatTokens(data.tokens.actual)} actual` : ""}`}
             />
           </div>
 
-          {!data?.missions && <OnboardingRibbon />}
+          {!data?.missions && <OnboardingRibbon onSeed={seedWorkspace} seeding={seeding} />}
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-6">

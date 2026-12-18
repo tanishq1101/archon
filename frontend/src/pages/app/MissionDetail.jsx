@@ -10,12 +10,16 @@ import {
   Kanban,
   Network,
   PencilLine,
+  Play,
   Plus,
   RefreshCw,
   ScrollText,
+  Share2,
+  SlidersHorizontal,
   Square,
   Trash2,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
@@ -56,6 +60,279 @@ function Stepper({ phase }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function MissionSettingsModal({ open, mission, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    title: "",
+    autonomy: "supervised",
+    budget_tokens: 1_500_000,
+    repo: "",
+    constraints: "",
+    stackText: "",
+  });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !mission) return;
+    setForm({
+      title: mission.title || "",
+      autonomy: mission.autonomy || "supervised",
+      budget_tokens: mission.budget_tokens || 1_500_000,
+      repo: mission.repo || "",
+      constraints: mission.constraints || "",
+      stackText: (mission.stack || []).join(", "),
+    });
+  }, [open, mission]);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.put(`/missions/${mission.id}`, {
+        title: form.title,
+        autonomy: form.autonomy,
+        budget_tokens: Number(form.budget_tokens) || 1_500_000,
+        repo: form.repo,
+        constraints: form.constraints,
+        stack: form.stackText.split(",").map((s) => s.trim()).filter(Boolean),
+      });
+      toast.success("Mission settings updated");
+      onSaved();
+      onClose();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/60 p-4 backdrop-blur-sm"
+        >
+          <motion.form
+            onSubmit={save}
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-line bg-paper-50 shadow-panel"
+          >
+            <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
+              <h2 className="font-serif text-xl">Mission Governance Settings</h2>
+              <button type="button" onClick={onClose} aria-label="Close settings" className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 space-y-4 overflow-y-auto p-6">
+              <label className="block">
+                <span className="label mb-1.5 block">Mission Title</span>
+                <input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="field" required />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="label mb-1.5 block">Autonomy Policy</span>
+                  <select value={form.autonomy} onChange={(e) => setForm((f) => ({ ...f, autonomy: e.target.value }))} className="field">
+                    {AUTONOMY.map((a) => (
+                      <option key={a.id} value={a.id}>{a.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="label mb-1.5 block">Token Budget Cap</span>
+                  <input
+                    type="number"
+                    min={100000}
+                    step={250000}
+                    value={form.budget_tokens}
+                    onChange={(e) => setForm((f) => ({ ...f, budget_tokens: e.target.value }))}
+                    className="field font-mono"
+                  />
+                </label>
+              </div>
+              <label className="block">
+                <span className="label mb-1.5 block">Repository</span>
+                <input value={form.repo} onChange={(e) => setForm((f) => ({ ...f, repo: e.target.value }))} placeholder="github.com/acme/repo" className="field font-mono text-[13px]" />
+              </label>
+              <label className="block">
+                <span className="label mb-1.5 block">Stack (comma separated)</span>
+                <input value={form.stackText} onChange={(e) => setForm((f) => ({ ...f, stackText: e.target.value }))} className="field font-mono text-[13px]" />
+              </label>
+              <label className="block">
+                <span className="label mb-1.5 block">Constraints</span>
+                <textarea rows={3} value={form.constraints} onChange={(e) => setForm((f) => ({ ...f, constraints: e.target.value }))} className="field leading-6" />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-line bg-paper-100/70 px-6 py-4">
+              <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
+              <button type="submit" disabled={saving} className="btn-primary">
+                {saving && <Spinner />} Save Settings
+              </button>
+            </div>
+          </motion.form>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function PublishBlueprintModal({ open, mission, units, onClose }) {
+  const navigate = useNavigate();
+  const [category, setCategory] = useState("Distributed Systems");
+  const [summary, setSummary] = useState("");
+  const [publishing, setPublishing] = useState(false);
+
+  useEffect(() => {
+    if (open && mission) {
+      setSummary(mission.description || mission.intent.slice(0, 180));
+    }
+  }, [open, mission]);
+
+  const publish = async (e) => {
+    e.preventDefault();
+    setPublishing(true);
+    try {
+      const waves = Math.max(1, ...units.map((u) => u.wave || 1));
+      await api.post("/community/blueprints", {
+        title: mission.title,
+        category,
+        summary: summary.trim().length >= 10 ? summary.trim() : `${mission.title} — verified multi-agent playbook.`,
+        intent: mission.intent || mission.description || mission.title,
+        constraints: mission.constraints || "",
+        stack: mission.stack || [],
+        autonomy: mission.autonomy || "supervised",
+        budget_tokens: Math.max(100_000, mission.budget_tokens || 1_500_000),
+        waves,
+        units_count: Math.max(1, units.length),
+      });
+      toast.success("Published to Collective Blueprints Library", {
+        action: { label: "View Library", onClick: () => navigate("/app/blueprints") },
+      });
+      onClose();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/60 p-4 backdrop-blur-sm"
+        >
+          <motion.form
+            onSubmit={publish}
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg overflow-hidden rounded-3xl border border-line bg-paper-50 shadow-panel"
+          >
+            <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">Collective Sharing</div>
+                <h2 className="font-serif text-xl">Publish as Community Blueprint</h2>
+              </div>
+              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-4 p-6">
+              <p className="text-[13.5px] leading-6 text-ink-3">
+                Share a sanitized template of <strong className="text-ink">{mission.title}</strong> ({units.length} units) so other Collective builders can star and fork it. Private Vault docs are never shared.
+              </p>
+              <label className="block">
+                <span className="label mb-1.5 block">Domain Category</span>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="field">
+                  {["Distributed Systems", "Financial Systems", "Security & Auth", "Infrastructure", "Knowledge & AI", "Design Systems"].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="label mb-1.5 block">Public Blueprint Summary</span>
+                <textarea rows={3} required minLength={10} value={summary} onChange={(e) => setSummary(e.target.value)} className="field leading-6" />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-line bg-paper-100/70 px-6 py-4">
+              <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
+              <button type="submit" disabled={publishing} className="btn-signal">
+                {publishing ? <Spinner /> : <Share2 className="h-4 w-4" />} Publish Blueprint
+              </button>
+            </div>
+          </motion.form>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function WaveHandoffModal({ result, missionTitle, onClose }) {
+  return (
+    <AnimatePresence>
+      {result && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/65 p-4 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-paper-50 shadow-panel"
+          >
+            <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">
+                  Wave {result.wave} Dispatched · {result.dispatched.join(", ")}
+                </div>
+                <h2 className="font-serif text-xl">Parallel Wave Agent Handoff</h2>
+              </div>
+              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              <Markdown>{result.handoff}</Markdown>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-paper-100/70 px-6 py-4">
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => navigator.clipboard.writeText(result.handoff).then(() => toast.success(`Wave ${result.wave} handoff copied`))}
+              >
+                <Copy className="h-4 w-4" /> Copy Wave Markdown
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => download(`${slug(missionTitle)}-wave-${result.wave}.md`, result.handoff)}
+              >
+                <Download className="h-4 w-4" /> Download .md
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -149,7 +426,7 @@ function SpecPanel({ mission, spec, onCompile, onSaveSpec, onPlan, planning, has
   );
 }
 
-function SideRail({ mission, units, criticalPath, onSelect }) {
+function SideRail({ mission, units, criticalPath, onSelect, onDispatchWave, dispatching }) {
   const p = mission.progress;
   const ready = units.filter((u) => u.ready);
   const over = p.est_tokens > mission.budget_tokens;
@@ -223,6 +500,19 @@ function SideRail({ mission, units, criticalPath, onSelect }) {
           <span className="label text-ink">Ready to Dispatch</span>
           <span className="font-mono text-[11px] font-semibold text-go">{ready.length}</span>
         </div>
+        {ready.length > 0 && (
+          <div className="border-b border-line bg-paper-100/50 px-4 py-3">
+            <button
+              type="button"
+              onClick={onDispatchWave}
+              disabled={dispatching}
+              className="btn-signal btn-sm w-full"
+            >
+              {dispatching ? <Spinner className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+              Dispatch Next Ready Wave
+            </button>
+          </div>
+        )}
         <div className="divide-y divide-line">
           {ready.slice(0, 6).map((u) => (
             <div key={u.id} className="group flex items-center gap-2 py-2.5 pl-4 pr-2.5 transition-colors hover:bg-paper-100/60">
@@ -264,13 +554,18 @@ export default function MissionDetail() {
   const spec = useStream();
   const [tab, setTab] = useState("spec");
   const [planning, setPlanning] = useState(false);
+  const [dispatching, setDispatching] = useState(false);
+  const [waveResult, setWaveResult] = useState(null);
   const [drawer, setDrawer] = useState({ open: false, unit: null });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const autoStarted = useRef(false);
 
   const mission = data?.mission;
   const units = data?.units || [];
+  const collisions = data?.collisions || [];
 
   const compile = useCallback(async () => {
     setTab("spec");
@@ -308,6 +603,20 @@ export default function MissionDetail() {
       toast.error(errorMessage(err));
     } finally {
       setPlanning(false);
+    }
+  };
+
+  const dispatchWave = async () => {
+    setDispatching(true);
+    try {
+      const res = await api.post(`/missions/${id}/dispatch-wave`);
+      await reload();
+      setWaveResult(res.data);
+      toast.success(`Dispatched Wave ${res.data.wave} (${res.data.dispatched.join(", ")})`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setDispatching(false);
     }
   };
 
@@ -398,9 +707,20 @@ export default function MissionDetail() {
               className="title w-full min-w-0 border-b-2 border-sig bg-transparent text-[38px] text-ink focus:outline-none md:text-[48px]"
             />
           ) : (
-            <h1 className="title cursor-text text-[38px] text-ink md:text-[48px]" onDoubleClick={() => setEditingTitle(true)} title="Double-click to rename">
-              {mission.title}
-            </h1>
+            <div className="flex items-center gap-3">
+              <h1 className="title cursor-text text-[38px] text-ink md:text-[48px]" onDoubleClick={() => setEditingTitle(true)} title="Double-click to rename">
+                {mission.title}
+              </h1>
+              <button
+                type="button"
+                onClick={() => setEditingTitle(true)}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-4 hover:bg-paper-200 hover:text-ink"
+                aria-label="Rename mission"
+                title="Rename mission"
+              >
+                <PencilLine className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
           <p className="mt-3 max-w-3xl text-[15px] leading-7 text-ink-2">{mission.description || mission.intent}</p>
           <div className="mt-3.5 flex flex-wrap gap-1.5">
@@ -411,8 +731,14 @@ export default function MissionDetail() {
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
+          <button className="btn-ghost" onClick={() => setSettingsOpen(true)}>
+            <SlidersHorizontal className="h-4 w-4" /> Settings
+          </button>
+          <button className="btn-ghost" onClick={() => setPublishOpen(true)} disabled={!mission.spec}>
+            <Share2 className="h-4 w-4" /> Share Blueprint
+          </button>
           <button className="btn-ghost" onClick={exportHandoff} disabled={!mission.spec}>
-            <Download className="h-4 w-4" /> Export Handoff
+            <Download className="h-4 w-4" /> Handoff
           </button>
           <button className="btn-danger h-10 w-10 p-0" onClick={() => setConfirmDelete(true)} aria-label="Delete mission">
             <Trash2 className="h-4 w-4" />
@@ -444,6 +770,35 @@ export default function MissionDetail() {
         <Stepper phase={mission.phase} />
       </div>
 
+      {/* File-Scope Collision Warning */}
+      {collisions.length > 0 && tab !== "spec" && (
+        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-stop/35 bg-stop-tint px-5 py-3.5 text-[13px] text-ink">
+          <TriangleAlert className="h-4 w-4 shrink-0 text-stop" />
+          <div className="min-w-0 flex-1">
+            <span className="font-semibold text-stop">File-scope collision detected:</span>{" "}
+            {collisions.map((c, idx) => (
+              <span key={idx} className="mr-3 inline-flex items-center gap-1">
+                Wave {c.wave}:{" "}
+                {c.units.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => {
+                      const found = units.find((u) => u.key === k);
+                      if (found) setDrawer({ open: true, unit: found });
+                    }}
+                    className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-stop underline"
+                  >
+                    {k}
+                  </button>
+                ))}
+                <span className="font-mono text-[11px] text-ink-3">({c.paths.join(", ")})</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className={cn("mt-6 grid gap-6", tab !== "spec" && units.length && "xl:grid-cols-[minmax(0,1fr)_310px]")}>
         <div className="min-w-0">
           <AnimatePresence mode="wait">
@@ -474,23 +829,38 @@ export default function MissionDetail() {
                 <div className="space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="font-mono text-[11.5px] text-ink-3">
-                      {tab === "graph" ? "Hover a node to trace dependencies. Click any card to inspect its brief." : "Drag cards across execution columns. Locked cards await upstream merges."}
+                      {tab === "graph" ? "Hover a node to trace dependencies. Click any card to inspect or dispatch." : "Drag cards across columns or use quick-advance buttons."}
                     </p>
                     <button className="btn-ghost btn-sm" onClick={() => setDrawer({ open: true, unit: null })}>
                       <Plus className="h-3.5 w-3.5" /> Add Unit
                     </button>
                   </div>
                   {tab === "graph" ? (
-                    <WorkGraph units={units} criticalPath={data.critical_path} onSelect={(u) => setDrawer({ open: true, unit: u })} selectedId={drawer.unit?.id} />
+                    <WorkGraph
+                      units={units}
+                      criticalPath={data.critical_path}
+                      collisions={collisions}
+                      onSelect={(u) => setDrawer({ open: true, unit: u })}
+                      selectedId={drawer.unit?.id}
+                    />
                   ) : (
-                    <Board units={units} onMove={move} onSelect={(u) => setDrawer({ open: true, unit: u })} />
+                    <Board units={units} mission={mission} onMove={move} onSelect={(u) => setDrawer({ open: true, unit: u })} />
                   )}
                 </div>
               )}
             </motion.div>
           </AnimatePresence>
         </div>
-        {tab !== "spec" && units.length > 0 && <SideRail mission={mission} units={units} criticalPath={data.critical_path} onSelect={(u) => u && setDrawer({ open: true, unit: u })} />}
+        {tab !== "spec" && units.length > 0 && (
+          <SideRail
+            mission={mission}
+            units={units}
+            criticalPath={data.critical_path}
+            onSelect={(u) => u && setDrawer({ open: true, unit: u })}
+            onDispatchWave={dispatchWave}
+            dispatching={dispatching}
+          />
+        )}
       </div>
 
       <UnitDrawer
@@ -502,6 +872,9 @@ export default function MissionDetail() {
         onSaved={reload}
         onDeleted={reload}
       />
+      <MissionSettingsModal open={settingsOpen} mission={mission} onClose={() => setSettingsOpen(false)} onSaved={reload} />
+      <PublishBlueprintModal open={publishOpen} mission={mission} units={units} onClose={() => setPublishOpen(false)} />
+      <WaveHandoffModal result={waveResult} missionTitle={mission.title} onClose={() => setWaveResult(null)} />
       <PlanningOverlay open={planning} />
       <Confirm
         open={confirmDelete}

@@ -1,12 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpenCheck, Copy, Download, FileCode2, MessageSquareText, PencilLine, Plus, Save, Search, Send, Sparkles, Trash2, X } from "lucide-react";
+import {
+  BookOpenCheck,
+  Copy,
+  Download,
+  FileCode2,
+  MessageSquareText,
+  PencilLine,
+  Plus,
+  Save,
+  Search,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { useStream } from "@/hooks/useStream";
 import { VAULT_KINDS } from "@/lib/constants";
-import { download, timeAgo } from "@/lib/format";
+import { download, slug, timeAgo } from "@/lib/format";
 import Markdown from "@/components/common/Markdown";
 import Confirm from "@/components/common/Confirm";
 import { EmptyState, ErrorNote, PageHeader, Spinner } from "@/components/common/States";
@@ -21,28 +35,62 @@ const KIND_TINT = {
   agents: "bg-sig text-white",
 };
 
+const TEMPLATES = [
+  {
+    label: "ADR Template",
+    kind: "adr",
+    title: "ADR-001: Architectural Decision Title",
+    content: "# ADR-001: Decision Title\n\n## Context\nDescribe the engineering constraint or trade-off.\n\n## Decision\nState the exact invariant every coding agent must follow.\n\n## Consequences & Guardrails\n- Never bypass tenant isolation or validation.\n- Include reversible database migrations.",
+  },
+  {
+    label: "API Contract",
+    kind: "api",
+    title: "API Error & Response Envelope Standard",
+    content: "# API Response Standard\n\n## Error Shape\n```json\n{\"error\": \"ValidationError\", \"message\": \"Readable explanation\", \"request_id\": \"req_123\"}\n```\n\n## Rules\n- Validate all request bodies with strict schemas.\n- Return 401 for missing/invalid tokens and 403 for unauthorized tenants.",
+  },
+  {
+    label: "Deploy Runbook",
+    kind: "runbook",
+    title: "Production Deploy & Rollback Runbook",
+    content: "# Deployment Runbook\n\n1. Run `pytest` and `npm run build`.\n2. Apply expand-only migrations before app rollout.\n3. Verify `/api/health` returns `{\"status\": \"OK\"}`.\n4. Rollback command: `make rollback`.",
+  },
+];
+
 function DocEditor({ open, doc, missions, onClose, onSaved }) {
-  const [form, setForm] = useState(null);
+  const [form, setForm] = useState({ title: "", content: "", kind: "convention", mission_id: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const current = form || { title: doc?.title || "", content: doc?.content || "", kind: doc?.kind || "convention", mission_id: doc?.mission_id || "" };
-  const set = (k) => (e) => setForm({ ...current, [k]: e.target.value });
 
-  const close = () => {
-    setForm(null);
+  useEffect(() => {
+    if (!open) return;
+    setForm({
+      title: doc?.title || "",
+      content: doc?.content || "",
+      kind: doc?.kind || "convention",
+      mission_id: doc?.mission_id || "",
+    });
     setError(null);
-    onClose();
-  };
+  }, [open, doc]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const save = async () => {
     setSaving(true);
+    setError(null);
     try {
-      const body = { ...current, mission_id: current.mission_id || null };
+      const body = { ...form, mission_id: form.mission_id || null };
       if (doc?.id) await api.put(`/vault/${doc.id}`, body);
       else await api.post("/vault", body);
       toast.success(doc?.id ? "Document updated" : "Added to Context Vault");
       onSaved();
-      close();
+      onClose();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -53,7 +101,7 @@ function DocEditor({ open, doc, missions, onClose, onSaved }) {
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/60 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close}>
+        <motion.div className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/60 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div
             role="dialog"
             aria-label="Vault document"
@@ -65,31 +113,46 @@ function DocEditor({ open, doc, missions, onClose, onSaved }) {
           >
             <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
               <h2 className="font-serif text-xl">{doc?.id ? "Edit Vault Record" : "Add to Context Vault"}</h2>
-              <button className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10" onClick={close} aria-label="Close">
+              <button className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10" onClick={onClose} aria-label="Close">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              <input value={current.title} onChange={set("title")} placeholder="Title, e.g. API Error Envelope Standard" className="field text-base" />
+              {!doc?.id && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="label mr-1">Starter templates:</span>
+                  {TEMPLATES.map((t) => (
+                    <button
+                      key={t.label}
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, title: t.title, kind: t.kind, content: t.content }))}
+                      className="chip cursor-pointer transition-colors hover:border-forest hover:bg-paper-50 hover:text-ink"
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <input value={form.title} onChange={set("title")} placeholder="Title, e.g. API Error Envelope Standard" className="field text-base" />
               <div className="grid gap-3 sm:grid-cols-2">
-                <select value={current.kind} onChange={set("kind")} className="field">
+                <select value={form.kind} onChange={set("kind")} className="field">
                   {Object.entries(VAULT_KINDS).map(([k, l]) => (
                     <option key={k} value={k}>{l}</option>
                   ))}
                 </select>
-                <select value={current.mission_id} onChange={set("mission_id")} className="field">
+                <select value={form.mission_id} onChange={set("mission_id")} className="field">
                   <option value="">All missions (global)</option>
                   {missions.map((m) => (
                     <option key={m.id} value={m.id}>{m.title}</option>
                   ))}
                 </select>
               </div>
-              <textarea value={current.content} onChange={set("content")} rows={13} placeholder="Document decisions, conventions, API contracts, or runbooks. Markdown supported." className="field font-mono text-[12.5px] leading-6" />
+              <textarea value={form.content} onChange={set("content")} rows={13} placeholder="Document decisions, conventions, API contracts, or runbooks. Markdown supported." className="field font-mono text-[12.5px] leading-6" />
               <ErrorNote>{error}</ErrorNote>
             </div>
             <div className="flex justify-end gap-2.5 border-t border-line bg-paper-100/70 px-6 py-4">
-              <button className="btn-ghost" onClick={close}>Cancel</button>
-              <button className="btn-primary" disabled={saving || !current.title.trim() || !current.content.trim()} onClick={save}>
+              <button className="btn-ghost" onClick={onClose}>Cancel</button>
+              <button className="btn-primary" disabled={saving || !form.title.trim() || !form.content.trim()} onClick={save}>
                 {saving ? <Spinner /> : <Save className="h-4 w-4" />} Save Record
               </button>
             </div>
@@ -100,25 +163,42 @@ function DocEditor({ open, doc, missions, onClose, onSaved }) {
   );
 }
 
-function AskPanel() {
+function AskPanel({ onOpenSource }) {
   const ask = useStream();
   const [q, setQ] = useState("");
-  const [asked, setAsked] = useState("");
-  const [sources, setSources] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [activeTurn, setActiveTurn] = useState(null);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (!q.trim()) return;
-    setAsked(q);
-    setSources([]);
-    ask.run("/ai/ask", { question: q }, { onMeta: (m) => m.sources && setSources(m.sources) });
+    const question = q.trim();
+    if (!question || ask.streaming) return;
     setQ("");
+    let turnSources = [];
+    setActiveTurn({ question, sources: [] });
+    const answer = await ask.run(
+      "/ai/ask",
+      { question },
+      {
+        onMeta: (m) => {
+          if (m.sources) {
+            turnSources = m.sources;
+            setActiveTurn((prev) => (prev ? { ...prev, sources: m.sources } : prev));
+          }
+        },
+      },
+    );
+    if (answer) {
+      setHistory((prev) => [...prev, { id: Date.now(), question, answer, sources: turnSources }]);
+      setActiveTurn(null);
+      ask.reset();
+    }
   };
 
   return (
-    <div className="sheet flex min-h-[520px] flex-col overflow-hidden">
-      <div className="flex-1 px-6 py-6 sm:px-8">
-        {!asked ? (
+    <div className="sheet flex min-h-[540px] flex-col overflow-hidden">
+      <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6 sm:px-8">
+        {!history.length && !activeTurn ? (
           <div className="grid h-full place-items-center py-14 text-center">
             <div>
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-forest text-sig-light shadow-sm">
@@ -126,35 +206,66 @@ function AskPanel() {
               </span>
               <p className="title mt-4 text-[30px] text-ink">Query the Context Vault</p>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-3">
-                Answers cite verbatim vault documents so every engineering convention remains verifiable.
+                Answers cite verbatim vault documents so every engineering convention remains verifiable. Click any citation chip to open the source record.
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                {["How do we handle API errors?", "What is our deployment process?", "Which auth provider did we standardize on?"].map((s) => (
+                {["How do we handle API errors?", "What is our deployment rollback process?", "What are our tenant isolation rules?"].map((s) => (
                   <button key={s} onClick={() => setQ(s)} className="chip cursor-pointer transition-colors hover:border-forest hover:bg-paper-50 hover:text-ink">{s}</button>
                 ))}
               </div>
             </div>
           </div>
         ) : (
-          <div>
-            <div className="rounded-2xl border-l-4 border-sig bg-paper-100/70 px-5 py-3.5">
-              <div className="label mb-0.5">Query</div>
-              <div className="text-[15.5px] font-semibold text-ink">{asked}</div>
-            </div>
-            {sources.length > 0 && (
-              <div className="mt-5 flex flex-wrap gap-1.5">
-                {sources.map((s) => (
-                  <span key={s.id} className="chip">
-                    <span className="font-semibold text-sig-deep">[{s.n}]</span> {s.title}
-                  </span>
-                ))}
+          <>
+            {history.map((turn) => (
+              <div key={turn.id} className="space-y-4 border-b border-line pb-6 last:border-b-0">
+                <div className="rounded-2xl border-l-4 border-sig bg-paper-100/70 px-5 py-3.5">
+                  <div className="label mb-0.5">Query</div>
+                  <div className="text-[15px] font-semibold text-ink">{turn.question}</div>
+                </div>
+                {turn.sources.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {turn.sources.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => onOpenSource(s.id)}
+                        className="chip cursor-pointer transition-colors hover:border-forest hover:bg-sig-tint hover:text-ink"
+                      >
+                        <span className="font-semibold text-sig-deep">[{s.n}]</span> {s.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Markdown>{turn.answer}</Markdown>
+              </div>
+            ))}
+
+            {activeTurn && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border-l-4 border-sig bg-paper-100/70 px-5 py-3.5">
+                  <div className="label mb-0.5">Query</div>
+                  <div className="text-[15px] font-semibold text-ink">{activeTurn.question}</div>
+                </div>
+                {activeTurn.sources.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeTurn.sources.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => onOpenSource(s.id)}
+                        className="chip cursor-pointer transition-colors hover:border-forest hover:bg-sig-tint hover:text-ink"
+                      >
+                        <span className="font-semibold text-sig-deep">[{s.n}]</span> {s.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <ErrorNote>{ask.error}</ErrorNote>
+                {ask.output ? <Markdown streaming={ask.streaming}>{ask.output}</Markdown> : ask.streaming && <div className="skeleton h-28" />}
               </div>
             )}
-            <div className="mt-5">
-              <ErrorNote>{ask.error}</ErrorNote>
-              {ask.output ? <Markdown streaming={ask.streaming}>{ask.output}</Markdown> : ask.streaming && <div className="skeleton h-28" />}
-            </div>
-          </div>
+          </>
         )}
       </div>
       <form onSubmit={submit} className="flex gap-2.5 border-t border-line bg-paper-100/70 p-4">
@@ -244,14 +355,29 @@ export default function Vault() {
   const [editor, setEditor] = useState({ open: false, doc: null });
   const [selected, setSelected] = useState(null);
   const [toDelete, setToDelete] = useState(null);
+  const [seeding, setSeeding] = useState(false);
 
   const shown = docs.filter((d) => (kind === "all" || d.kind === kind) && `${d.title} ${d.content}`.toLowerCase().includes(q.toLowerCase()));
   const active = docs.find((d) => d.id === selected) || shown[0];
+
+  const seedVault = async () => {
+    setSeeding(true);
+    try {
+      await api.post("/stats/seed-demo");
+      await reload();
+      toast.success("Loaded starter ADRs, API standards & runbook");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const remove = async () => {
     try {
       await api.delete(`/vault/${toDelete.id}`);
       toast.success("Removed from vault");
+      setToDelete(null);
       reload();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -294,7 +420,16 @@ export default function Vault() {
       </div>
       <ErrorNote>{error}</ErrorNote>
 
-      {tab === "ask" && <AskPanel />}
+      {tab === "ask" && (
+        <AskPanel
+          onOpenSource={(docId) => {
+            setSelected(docId);
+            setKind("all");
+            setQ("");
+            setTab("docs");
+          }}
+        />
+      )}
       {tab === "agents" && <AgentsPanel missions={missions} onSaved={reload} />}
       {tab === "docs" &&
         (loading && !docs.length ? (
@@ -304,11 +439,16 @@ export default function Vault() {
             icon={BookOpenCheck}
             image="/images/blueprint-knowledge.jpg"
             title="The Context Vault is empty"
-            body="Begin with the three institutional standards agents misinterpret most often: your API error envelope, test conventions, and production deployment checklist."
+            body="Begin with the three institutional standards agents misinterpret most often: your API error envelope, tenant security ADR, and deployment runbook."
             action={
-              <button className="btn-primary" onClick={() => setEditor({ open: true, doc: null })}>
-                <Plus className="h-4 w-4" /> Add First Record
-              </button>
+              <div className="flex flex-wrap gap-3">
+                <button className="btn-primary" onClick={() => setEditor({ open: true, doc: null })}>
+                  <Plus className="h-4 w-4" /> Add First Record
+                </button>
+                <button className="btn-signal" onClick={seedVault} disabled={seeding}>
+                  {seeding ? <Spinner /> : <Sparkles className="h-4 w-4" />} Load Starter ADRs
+                </button>
+              </div>
             }
           />
         ) : (
@@ -366,6 +506,22 @@ export default function Vault() {
                   </span>
                   <h2 className="title truncate text-[26px] text-ink">{active.title}</h2>
                   <div className="ml-auto flex gap-1">
+                    <button
+                      className="btn-quiet h-9 w-9 p-0"
+                      onClick={() => navigator.clipboard.writeText(active.content).then(() => toast.success("Document copied"))}
+                      aria-label="Copy document"
+                      title="Copy markdown"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                    <button
+                      className="btn-quiet h-9 w-9 p-0"
+                      onClick={() => download(`${slug(active.title)}.md`, active.content)}
+                      aria-label="Download document"
+                      title="Download .md"
+                    >
+                      <Download className="h-4 w-4" />
+                    </button>
                     <button className="btn-quiet h-9 w-9 p-0" onClick={() => setEditor({ open: true, doc: active })} aria-label="Edit">
                       <PencilLine className="h-4 w-4" />
                     </button>

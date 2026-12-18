@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
+  ["How It Works", "/#hero-3d"],
   ["Thesis", "/#thesis"],
   ["Architecture", "/#architecture"],
   ["Gallery", "/#gallery"],
@@ -20,7 +21,15 @@ export default function MarketingNav({ transparent = false }) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36);
+    const onScroll = () => {
+      const hero = document.getElementById("hero-3d");
+      if (hero) {
+        const rect = hero.getBoundingClientRect();
+        setScrolled(rect.bottom <= 90);
+      } else {
+        setScrolled(window.scrollY > 36);
+      }
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);

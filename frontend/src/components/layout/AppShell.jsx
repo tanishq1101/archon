@@ -20,6 +20,7 @@ import {
 import { LogoMark } from "@/components/common/Logo";
 import VideoShowcase from "@/components/common/VideoShowcase";
 import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
 import { SHOWCASE_VIDEOS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +38,7 @@ const NAV_GROUPS = [
     label: "Collective",
     items: [
       { to: "/app/community", label: "Community Hub", icon: MessageSquareHeart, badge: "Live" },
-      { to: "/app/blueprints", label: "Blueprints Library", icon: Layers, badge: "8" },
+      { to: "/app/blueprints", label: "Blueprints Library", icon: Layers },
       { to: "/app/guilds", label: "Guilds & Fellows", icon: Users },
     ],
   },
@@ -198,22 +199,52 @@ function CommandPalette({ open, onClose }) {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
+  const [liveItems, setLiveItems] = useState([]);
+
+  useEffect(() => {
+    if (!open) return;
+    setQ("");
+    setActive(0);
+    let alive = true;
+    Promise.allSettled([
+      api.get("/missions"),
+      api.get("/vault"),
+      api.get("/community/blueprints"),
+    ]).then(([mRes, vRes, bRes]) => {
+      if (!alive) return;
+      const next = [];
+      if (mRes.status === "fulfilled") {
+        (mRes.value.data || []).slice(0, 8).forEach((m) =>
+          next.push({ label: m.title, hint: `Mission · ${m.phase}`, to: `/app/missions/${m.id}`, icon: Rocket }),
+        );
+      }
+      if (vRes.status === "fulfilled") {
+        (vRes.value.data || []).slice(0, 8).forEach((d) =>
+          next.push({ label: d.title, hint: `Vault · ${d.kind}`, to: "/app/vault", icon: BookOpenCheck }),
+        );
+      }
+      if (bRes.status === "fulfilled") {
+        (bRes.value.data || []).slice(0, 6).forEach((b) =>
+          next.push({ label: b.title, hint: `Blueprint · ${b.category}`, to: "/app/blueprints", icon: Layers }),
+        );
+      }
+      setLiveItems(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
   const items = useMemo(
     () => [
       { label: "New Mission", hint: "Compile a spec from intent", to: "/app/missions/new", icon: Plus },
       ...ALL_NAV.map((n) => ({ label: n.label, hint: "Navigate", to: n.to, icon: n.icon })),
-      { label: "Editorial Landing", hint: "Public showcase", to: "/", icon: Compass },
+      { label: "3D Platform Walkthrough", hint: "Landing showcase", to: "/", icon: Compass },
+      ...liveItems,
     ],
-    [],
+    [liveItems],
   );
-  const filtered = items.filter((i) => i.label.toLowerCase().includes(q.toLowerCase()));
-
-  useEffect(() => {
-    if (open) {
-      setQ("");
-      setActive(0);
-    }
-  }, [open]);
+  const filtered = items.filter((i) => `${i.label} ${i.hint}`.toLowerCase().includes(q.toLowerCase()));
 
   const go = (item) => {
     if (!item) return;
@@ -251,19 +282,25 @@ function CommandPalette({ open, onClose }) {
                   setActive(0);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "ArrowDown") setActive((a) => Math.min(a + 1, filtered.length - 1));
-                  if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setActive((a) => Math.min(a + 1, Math.max(0, filtered.length - 1)));
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setActive((a) => Math.max(a - 1, 0));
+                  }
                   if (e.key === "Enter") go(filtered[active]);
                   if (e.key === "Escape") onClose();
                 }}
-                placeholder="Jump to workspace, community, or blueprint…"
+                placeholder="Search missions, vault docs, blueprints, or routes…"
                 className="h-13 flex-1 bg-transparent py-3.5 text-[15px] text-ink placeholder:text-ink-4 focus:outline-none"
               />
               <span className="kbd">esc</span>
             </div>
             <ul className="max-h-80 overflow-y-auto p-2">
               {filtered.map((item, i) => (
-                <li key={item.to + item.label}>
+                <li key={item.to + item.label + i}>
                   <button
                     onMouseEnter={() => setActive(i)}
                     onClick={() => go(item)}
@@ -272,15 +309,15 @@ function CommandPalette({ open, onClose }) {
                       i === active ? "bg-forest text-paper-50" : "text-ink hover:bg-paper-100",
                     )}
                   >
-                    <item.icon className={cn("h-4 w-4", i === active ? "text-sig-light" : "text-ink-3")} />
-                    <span className="flex-1 font-medium">{item.label}</span>
-                    <span className={cn("font-mono text-[10.5px]", i === active ? "text-paper-300" : "text-ink-4")}>
+                    <item.icon className={cn("h-4 w-4 shrink-0", i === active ? "text-sig-light" : "text-ink-3")} />
+                    <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
+                    <span className={cn("shrink-0 font-mono text-[10.5px]", i === active ? "text-paper-300" : "text-ink-4")}>
                       {item.hint}
                     </span>
                   </button>
                 </li>
               ))}
-              {!filtered.length && <li className="px-4 py-6 text-center text-sm text-ink-3">No matching routes</li>}
+              {!filtered.length && <li className="px-4 py-6 text-center text-sm text-ink-3">No matching missions, records, or routes</li>}
             </ul>
           </motion.div>
         </motion.div>
@@ -409,15 +446,12 @@ export default function AppShell() {
           </div>
         </div>
 
-        <motion.div
+        <div
           key={location.pathname}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-[1320px] px-4 py-7 sm:px-6 lg:px-10 lg:py-9"
         >
           <Outlet />
-        </motion.div>
+        </div>
       </main>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

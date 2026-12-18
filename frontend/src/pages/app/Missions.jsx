@@ -1,19 +1,38 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Layers, Plus, Rocket, Search } from "lucide-react";
+import { ArrowUpRight, Layers, Plus, Rocket, Search, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { PhaseBadge } from "@/components/common/Badges";
 import { Meter } from "@/components/common/Numbers";
-import { EmptyState, ErrorNote, PageHeader } from "@/components/common/States";
+import { EmptyState, ErrorNote, PageHeader, Spinner } from "@/components/common/States";
 import { EDITORIAL_GALLERY, PHASES } from "@/lib/constants";
 import { formatTokens, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export default function Missions() {
-  const { data: missions, loading, error } = useResource("/missions", { initial: [] });
+  const navigate = useNavigate();
+  const { data: missions, loading, error, reload } = useResource("/missions", { initial: [] });
   const [phase, setPhase] = useState("all");
+  const [sort, setSort] = useState("recent");
   const [q, setQ] = useState("");
+  const [seeding, setSeeding] = useState(false);
+
+  const seedSample = async () => {
+    setSeeding(true);
+    try {
+      const res = await api.post("/stats/seed-demo");
+      await reload();
+      toast.success("Sample mission created");
+      navigate(`/app/missions/${res.data.mission_id}`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const counts = useMemo(() => {
     const c = { all: missions.length };
@@ -21,9 +40,16 @@ export default function Missions() {
     return c;
   }, [missions]);
 
-  const shown = missions.filter(
-    (m) => (phase === "all" || m.phase === phase) && `${m.title} ${m.intent} ${m.stack.join(" ")}`.toLowerCase().includes(q.toLowerCase()),
-  );
+  const shown = useMemo(() => {
+    const filtered = missions.filter(
+      (m) => (phase === "all" || m.phase === phase) && `${m.title} ${m.intent} ${m.stack.join(" ")}`.toLowerCase().includes(q.toLowerCase()),
+    );
+    return [...filtered].sort((a, b) => {
+      if (sort === "progress") return (b.progress?.percent || 0) - (a.progress?.percent || 0);
+      if (sort === "tokens") return (b.progress?.est_tokens || 0) - (a.progress?.est_tokens || 0);
+      return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
+    });
+  }, [missions, phase, q, sort]);
 
   return (
     <div>
@@ -44,7 +70,7 @@ export default function Missions() {
       />
       <ErrorNote>{error}</ErrorNote>
 
-      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {["all", ...Object.keys(PHASES)].map((p) => (
             <button
@@ -62,10 +88,17 @@ export default function Missions() {
             </button>
           ))}
         </div>
-        <label className="relative md:w-72">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search missions…" className="field rounded-full pl-10" />
-        </label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort missions" className="field w-auto rounded-full py-2 text-[12.5px]">
+            <option value="recent">Recently Updated</option>
+            <option value="progress">Highest Progress</option>
+            <option value="tokens">Largest Token Scope</option>
+          </select>
+          <label className="relative flex-1 sm:w-64 sm:flex-none">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search missions…" className="field rounded-full pl-10" />
+          </label>
+        </div>
       </div>
 
       {loading && !missions.length ? (
@@ -79,12 +112,15 @@ export default function Missions() {
           icon={Rocket}
           image="/images/hero-atrium.jpg"
           title="No missions launched yet"
-          body="Describe an outcome in plain language or clone a verified blueprint from the Collective. Archon compiles the specification and schedules parallel execution waves."
+          body="Describe an outcome in plain language, clone a verified blueprint from the Collective, or load a full sample mission to explore Archon immediately."
           action={
             <div className="flex flex-wrap gap-3">
               <Link to="/app/missions/new" className="btn-primary">
                 <Plus className="h-4 w-4" /> Launch Your First Mission
               </Link>
+              <button type="button" onClick={seedSample} disabled={seeding} className="btn-signal">
+                {seeding ? <Spinner /> : <Sparkles className="h-4 w-4" />} Load Sample Mission
+              </button>
               <Link to="/app/blueprints" className="btn-ghost">
                 <Layers className="h-4 w-4" /> Browse Blueprints
               </Link>

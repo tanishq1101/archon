@@ -63,7 +63,12 @@ def progress(units: List[dict]) -> dict:
     total = len(units)
     done = sum(1 for u in units if u.get("status") == "done")
     est = sum(int(unit_meta(u).get("est_tokens") or 0) for u in units)
-    spent = sum(int(unit_meta(u).get("est_tokens") or 0) for u in units if u.get("status") == "done")
+    spent = sum(
+        int(unit_meta(u).get("actual_tokens") or unit_meta(u).get("est_tokens") or 0)
+        for u in units
+        if u.get("status") == "done"
+    )
+    actual = sum(int(unit_meta(u).get("actual_tokens") or 0) for u in units)
     return {
         "total": total,
         "done": done,
@@ -72,6 +77,7 @@ def progress(units: List[dict]) -> dict:
         "percent": round(100 * done / total) if total else 0,
         "est_tokens": est,
         "done_tokens": spent,
+        "actual_tokens": actual,
     }
 
 
@@ -152,6 +158,7 @@ def serialize_unit(u: dict) -> dict:
         "verify": meta.get("verify", []),
         "depends_on": meta.get("depends_on", []),
         "est_tokens": meta.get("est_tokens", 0),
+        "actual_tokens": meta.get("actual_tokens", 0),
         "review": meta.get("review"),
         "blocked_by": u.get("blocked_by", []),
         "ready": u.get("ready", False),
@@ -235,6 +242,7 @@ async def get_mission(mission_id: str, current_user=Depends(get_current_user)):
         "mission": serialize(mission, units),
         "units": [serialize_unit(u) for u in sorted(units, key=lambda u: (u.get("sprint", 1), unit_meta(u).get("key", "")))],
         "critical_path": graph.critical_path(units),
+        "collisions": graph.file_collisions(units),
     }
 
 
@@ -282,3 +290,30 @@ async def mission_handoff(mission_id: str, current_user=Depends(get_current_user
     mission = await get_owned(mission_id, uid)
     units = await load_units(mission_id, uid)
     return PlainTextResponse(handoff_markdown(mission, units), media_type="text/markdown")
+
+
+@router.post("/{mission_id}/dispatch-wave")
+async def dispatch_ready_wave(mission_id: str, current_user=Depends(get_current_user)):
+    """Advance all ready units in the earliest active wave to in_progress and return a wave brief."""
+    uid = current_user["id"]
+    mission = await get_owned(mission_id, uid)
+    units = await load_units(mission_id, uid)
+    graph.annotate_states(units)
+    ready = [u for u in units if u.get("ready")]
+    if not ready:
+        raise HTTPException(status_code=409, detail="No ready units available to dispatch right now.")
+    target_wave = min(int(u.get("sprint") or 1) for u in ready)
+    batch = [u for u in ready if int(u.get("sprint") or 1) == target_wave]
+    keys = []
+    for u in batch:
+        await db.units.update({"id": u["id"], "user_id": uid}, {"status": "in_progress"})
+        keys.append(unit_meta(u).get("key", ""))
+    await log_event(uid, "unit.in_progress", f"Dispatched Wave {target_wave}: {', '.join(keys)}")
+    refreshed = await load_units(mission_id, uid)
+    graph.annotate_states(refreshed)
+    return {
+        "wave": target_wave,
+        "dispatched": keys,
+        "handoff": handoff_markdown(mission, batch),
+        "units": [serialize_unit(u) for u in sorted(refreshed, key=lambda u: (u.get("sprint", 1), unit_meta(u).get("key", "")))],
+    }

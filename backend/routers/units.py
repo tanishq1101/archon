@@ -55,6 +55,7 @@ class UnitUpdate(BaseModel):
     verify: Optional[List[str]] = None
     depends_on: Optional[List[str]] = None
     est_tokens: Optional[int] = Field(default=None, ge=0, le=5_000_000)
+    actual_tokens: Optional[int] = Field(default=None, ge=0, le=5_000_000)
 
 
 def validate(data) -> None:
@@ -132,6 +133,7 @@ async def create_unit(data: UnitCreate, current_user=Depends(get_current_user)):
             "verify": clean_list(data.verify),
             "depends_on": [d for d in data.depends_on if d in keys],
             "est_tokens": data.est_tokens,
+            "actual_tokens": 0,
         },
     }
     await db.units.insert(unit)
@@ -167,6 +169,8 @@ async def update_unit(unit_id: str, data: UnitUpdate, current_user=Depends(get_c
             meta[field] = clean_list(value)
     if data.est_tokens is not None:
         meta["est_tokens"] = data.est_tokens
+    if data.actual_tokens is not None:
+        meta["actual_tokens"] = data.actual_tokens
     deps_changed = data.depends_on is not None and data.depends_on != meta.get("depends_on")
     if data.depends_on is not None:
         siblings = await load_units(unit.get("project_id"), uid)

@@ -193,28 +193,36 @@ Ship the smallest version of {title} that a real user can complete end to end, b
 
 
 def _mock_units(inp: dict) -> str:
+    stack_l = " ".join(inp.get("stack") or []).lower()
+    is_py = any(k in stack_l for k in ("python", "fastapi"))
+    is_go = "go" in stack_l.split() or "rust" in stack_l
+    api_test = "pytest tests/records -q" if is_py else ("go test ./..." if is_go else "npm test -- records")
+    auth_test = "pytest tests/auth -q" if is_py else ("go test ./internal/auth/..." if is_go else "npm test -- auth")
+    log_test = "pytest tests/logging -q" if is_py else ("go test ./internal/telemetry/..." if is_go else "npm test -- logging")
+    ext = "py" if is_py else ("go" if is_go else "ts")
+
     plan = [
         ("U1", "Define data model and migrations", "infra", [], 3, "medium", "claude-code",
-         ["db/migrations/**", "src/models/**"], ["Migration creates all core tables", "Down migration reverts cleanly"],
+         ["db/migrations/**", f"src/models/*.{ext}"], ["Migration creates all core tables", "Down migration reverts cleanly"],
          ["npm run db:migrate && npm run db:rollback"]),
         ("U2", "Write API contract and shared types", "build", [], 2, "low", "codex",
          ["api/openapi.yaml", "src/types/**"], ["OpenAPI spec validates", "Types generated from spec"],
          ["npx @redocly/cli lint api/openapi.yaml"]),
         ("U3", "Implement auth middleware and session checks", "build", ["U2"], 3, "high", "claude-code",
-         ["src/middleware/auth.*", "tests/auth/**"], ["Protected routes return 401 without a token"],
-         ["pytest tests/auth -q"]),
+         [f"src/middleware/auth.{ext}", "tests/auth/**"], ["Protected routes return 401 without a token"],
+         [auth_test]),
         ("U4", "Build core record CRUD endpoints", "build", ["U1", "U2"], 5, "medium", "claude-code",
-         ["src/routes/records.*", "tests/records/**"], ["CRUD round-trip passes", "Invalid input returns 422"],
-         ["pytest tests/records -q"]),
+         [f"src/routes/records.{ext}", "tests/records/**"], ["CRUD round-trip passes", "Invalid input returns 422"],
+         [api_test]),
         ("U5", "Build core flow UI screens", "build", ["U2"], 5, "medium", "cursor",
          ["web/src/pages/**", "web/src/components/**"], ["Flow completes at 375px and 1440px"],
          ["npm run test -- core-flow"]),
         ("U6", "Wire UI to API with error states", "build", ["U4", "U5"], 3, "medium", "cursor",
-         ["web/src/lib/api.*", "web/src/pages/**"], ["Loading, empty and error states render"],
+         ["web/src/lib/api.*", "web/src/pages/index.*"], ["Loading, empty and error states render"],
          ["npm run test:e2e -- core"]),
         ("U7", "Add structured logging and request ids", "infra", ["U3"], 2, "low", "codex",
-         ["src/logging.*", "src/middleware/request_id.*"], ["Every log line is JSON with request_id"],
-         ["pytest tests/logging -q"]),
+         [f"src/logging.{ext}", f"src/middleware/request_id.{ext}"], ["Every log line is JSON with request_id"],
+         [log_test]),
         ("U8", "Choose auth provider and retention policy", "spike", [], 1, "high", "human",
          ["docs/decisions/**"], ["ADR merged with the chosen provider and retention period"],
          ["test -f docs/decisions/0001-auth.md"]),
@@ -252,18 +260,39 @@ _RISKY = [
 ]
 
 
+def _in_unit_scope(path: str, allowed_patterns: List[str]) -> bool:
+    if not allowed_patterns:
+        return True
+    norm = path.strip().lstrip("./")
+    for pat in allowed_patterns:
+        prefix = pat.strip().lstrip("./").split("*")[0].rstrip("/")
+        if not prefix or norm == prefix or norm.startswith(prefix + "/") or norm.startswith(prefix):
+            return True
+    return False
+
+
 def _mock_review(inp: dict) -> str:
     diff = inp.get("diff", "")
     criteria = [c.strip(" -*[]x\t") for c in inp.get("criteria", "").splitlines() if c.strip(" -*[]x\t")]
+    unit_files = inp.get("unit_files") or []
     added = [l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")]
     files = re.findall(r"^\+\+\+ b/(.+)$", diff, flags=re.M)
     touches_tests = any(re.search(r"(test|spec)", f, re.I) for f in files)
     findings = []
     for pattern, sev, label, fix in _RISKY:
-        for i, line in enumerate(added):
+        for line in added:
             if re.search(pattern, line, flags=re.I):
                 findings.append((sev, label, line.strip()[:80], fix))
                 break
+    if unit_files and files:
+        out_of_scope = [f for f in files if not _in_unit_scope(f, unit_files)]
+        if out_of_scope:
+            findings.append((
+                "medium",
+                "Out-of-scope file modified",
+                ", ".join(out_of_scope[:3]),
+                f"Restrict edits to unit scope: {', '.join(unit_files[:3])}.",
+            ))
     if added and not touches_tests:
         findings.append(("medium", "No tests changed", f"{len(added)} added lines, 0 test files", "Add tests covering the new behaviour."))
     severities = {f[0] for f in findings}

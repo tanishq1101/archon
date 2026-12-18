@@ -398,6 +398,7 @@ def _serialize_post(post: dict, uid: Optional[str] = None) -> dict:
         "likes": post["likes"],
         "liked": bool(uid and uid in post["liked_by"]),
         "bookmarked": bool(uid and uid in post["bookmarked_by"]),
+        "is_owner": bool(uid and post.get("author_id") == uid),
         "comments": post["comments"],
         "created_at": post["created_at"],
     }
@@ -431,7 +432,7 @@ def _serialize_guild(g: dict, uid: Optional[str] = None) -> dict:
         "name": g["name"],
         "tagline": g["tagline"],
         "cover": g["cover"],
-        "members": g["members"] + (1 if (uid and uid in g["joined_by"]) else 0),
+        "members": g["members"] + len(g["joined_by"]),
         "blueprints": g["blueprints"],
         "lead": g["lead"],
         "joined": bool(uid and uid in g["joined_by"]),
@@ -453,13 +454,28 @@ class CreateCommentIn(BaseModel):
     text: str = Field(..., min_length=2, max_length=1200)
 
 
+class CreateBlueprintIn(BaseModel):
+    title: str = Field(..., min_length=4, max_length=140)
+    category: str = Field("Distributed Systems", max_length=60)
+    summary: str = Field(..., min_length=10, max_length=320)
+    intent: str = Field(..., min_length=10, max_length=4000)
+    constraints: str = Field("", max_length=2000)
+    stack: List[str] = Field(default_factory=list)
+    autonomy: str = Field("supervised", max_length=30)
+    budget_tokens: int = Field(1_500_000, ge=100_000, le=50_000_000)
+    waves: int = Field(3, ge=1, le=12)
+    units_count: int = Field(8, ge=1, le=30)
+    cover: str = Field("/images/blueprint-distributed.jpg", max_length=200)
+
+
 @router.get("/overview")
 async def community_overview():
     """Public summary for landing showcase and community previews."""
+    joined_total = sum(len(g["joined_by"]) for g in _GUILDS)
     return {
         "metrics": {
-            "builders": 6455,
-            "blueprints": 183,
+            "builders": 6455 + joined_total,
+            "blueprints": 175 + len(_BLUEPRINTS),
             "verified_merges": 42890,
             "active_guilds": len(_GUILDS),
         },
@@ -504,6 +520,7 @@ async def create_post(payload: CreatePostIn, current_user=Depends(get_current_us
         "tags": [t.strip() for t in payload.tags if t.strip()][:6],
         "cover": cover,
         "author": {"name": name, "role": "Collective Member", "handle": handle, "initials": initials, "tone": "#14533C"},
+        "author_id": current_user["id"],
         "guild": payload.guild.strip() or "Distributed Systems",
         "likes": 1,
         "liked_by": {current_user["id"]},
@@ -513,6 +530,17 @@ async def create_post(payload: CreatePostIn, current_user=Depends(get_current_us
     }
     _POSTS.insert(0, post)
     return _serialize_post(post, current_user["id"])
+
+
+@router.delete("/posts/{post_id}")
+async def delete_post(post_id: str, current_user=Depends(get_current_user)):
+    idx = next((i for i, p in enumerate(_POSTS) if p["id"] == post_id), None)
+    if idx is None:
+        raise HTTPException(status_code=404, detail="Dispatch not found")
+    if _POSTS[idx].get("author_id") != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Only the dispatch author can delete it")
+    _POSTS.pop(idx)
+    return {"deleted": True}
 
 
 @router.post("/posts/{post_id}/like")
@@ -581,6 +609,35 @@ async def list_blueprints(
     return [_serialize_blueprint(b, uid) for b in items]
 
 
+@router.post("/blueprints", status_code=201)
+async def publish_blueprint(payload: CreateBlueprintIn, current_user=Depends(get_current_user)):
+    uid = current_user["id"]
+    name = current_user.get("name") or "Operator"
+    cover = payload.cover if payload.cover.startswith("/images/") else "/images/blueprint-distributed.jpg"
+    autonomy = payload.autonomy if payload.autonomy in ("supervised", "assisted", "autonomous") else "supervised"
+    bp = {
+        "id": f"bp-{uuid.uuid4().hex[:8]}",
+        "title": payload.title.strip(),
+        "category": payload.category.strip() or "Distributed Systems",
+        "cover": cover,
+        "summary": payload.summary.strip(),
+        "intent": payload.intent.strip(),
+        "constraints": payload.constraints.strip() or "Strict file-scope isolation and deterministic Review Gate verification.",
+        "stack": [s.strip() for s in payload.stack if s.strip()][:8] or ["TypeScript", "FastAPI", "PostgreSQL"],
+        "autonomy": autonomy,
+        "budget_tokens": payload.budget_tokens,
+        "waves": payload.waves,
+        "units_count": payload.units_count,
+        "stars": 1,
+        "forks": 0,
+        "starred_by": {uid},
+        "author": name,
+        "verified": True,
+    }
+    _BLUEPRINTS.insert(0, bp)
+    return _serialize_blueprint(bp, uid)
+
+
 @router.post("/blueprints/{bp_id}/star")
 async def toggle_star_blueprint(bp_id: str, current_user=Depends(get_current_user)):
     bp = next((b for b in _BLUEPRINTS if b["id"] == bp_id), None)
@@ -621,6 +678,34 @@ async def list_guilds(current_user=Depends(get_current_user)):
     return {
         "guilds": [_serialize_guild(g, uid) for g in _GUILDS],
         "fellows": _FELLOWS,
+    }
+
+
+@router.get("/guilds/{guild_id}")
+async def get_guild_detail(guild_id: str, current_user=Depends(get_current_user)):
+    uid = current_user["id"]
+    g = next((x for x in _GUILDS if x["id"] == guild_id), None)
+    if not g:
+        raise HTTPException(status_code=404, detail="Guild not found")
+    tokens = {t.lower() for t in g["tags"]} | {w.lower() for w in g["name"].split() if len(w) > 3}
+    posts = [
+        _serialize_post(p, uid)
+        for p in _POSTS
+        if p["guild"].lower() in g["name"].lower()
+        or g["lead"] == p["author"].get("name")
+        or any(t.lower() in tokens for t in p["tags"])
+    ]
+    blueprints = [
+        _serialize_blueprint(b, uid)
+        for b in _BLUEPRINTS
+        if b["author"] == g["lead"] or any(t.lower() in tokens for t in b["stack"])
+    ]
+    lead_fellow = next((f for f in _FELLOWS if f["name"] == g["lead"]), None)
+    return {
+        "guild": _serialize_guild(g, uid),
+        "lead_fellow": lead_fellow,
+        "posts": posts[:6],
+        "blueprints": blueprints[:6],
     }
 
 

@@ -1,26 +1,179 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, GitFork, Layers, Rocket, Search, Star, X } from "lucide-react";
+import { CheckCircle2, GitFork, Plus, Rocket, Search, Sparkles, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
-import { ErrorNote, PageHeader } from "@/components/common/States";
+import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
 import { formatTokens } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+const COVER_OPTIONS = [
+  "/images/blueprint-distributed.jpg",
+  "/images/blueprint-ledger.jpg",
+  "/images/blueprint-security.jpg",
+  "/images/blueprint-knowledge.jpg",
+  "/images/blueprint-swarm.jpg",
+  "/images/compute-sanctuary.jpg",
+];
+
+function PublishModal({ open, onClose, onCreated }) {
+  const [form, setForm] = useState({
+    title: "",
+    category: "Distributed Systems",
+    summary: "",
+    intent: "",
+    constraints: "",
+    stackText: "TypeScript, FastAPI, PostgreSQL",
+    autonomy: "supervised",
+    waves: 3,
+    units_count: 8,
+    cover: COVER_OPTIONS[0],
+  });
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState(null);
+
+  const set = (k) => (e) => {
+    setErr(null);
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setErr(null);
+    try {
+      const { data } = await api.post("/community/blueprints", {
+        title: form.title,
+        category: form.category,
+        summary: form.summary,
+        intent: form.intent,
+        constraints: form.constraints,
+        stack: form.stackText.split(",").map((s) => s.trim()).filter(Boolean),
+        autonomy: form.autonomy,
+        waves: Number(form.waves) || 3,
+        units_count: Number(form.units_count) || 8,
+        cover: form.cover,
+      });
+      toast.success("Blueprint published to the Collective");
+      onCreated(data);
+      onClose();
+    } catch (error) {
+      setErr(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/65 p-4 backdrop-blur-sm"
+        >
+          <motion.form
+            onSubmit={submit}
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-line bg-paper-50 shadow-panel"
+          >
+            <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">Contribute Playbook</div>
+                <h2 className="font-serif text-xl">Publish Agent Blueprint</h2>
+              </div>
+              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 space-y-4 overflow-y-auto p-6">
+              <ErrorNote>{err}</ErrorNote>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="label mb-1.5 block">Blueprint Title</span>
+                  <input required minLength={4} value={form.title} onChange={set("title")} placeholder="Multi-Region Webhook Relay" className="field" />
+                </label>
+                <label className="block">
+                  <span className="label mb-1.5 block">Category</span>
+                  <select value={form.category} onChange={set("category")} className="field">
+                    {["Distributed Systems", "Financial Systems", "Security & Auth", "Infrastructure", "Knowledge & AI", "Design Systems"].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label className="block">
+                <span className="label mb-1.5 block">Summary</span>
+                <input required minLength={10} value={form.summary} onChange={set("summary")} placeholder="Short pitch explaining what this playbook builds and verifies." className="field" />
+              </label>
+              <label className="block">
+                <span className="label mb-1.5 block">Mission Intent Prompt</span>
+                <textarea required minLength={10} rows={3} value={form.intent} onChange={set("intent")} placeholder="Exact engineering intent cloned into New Mission…" className="field leading-6" />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="label mb-1.5 block">Stack (comma separated)</span>
+                  <input value={form.stackText} onChange={set("stackText")} className="field font-mono text-[12.5px]" />
+                </label>
+                <label className="block">
+                  <span className="label mb-1.5 block">Constraints</span>
+                  <input value={form.constraints} onChange={set("constraints")} placeholder="Zero downtime, 100% RLS…" className="field" />
+                </label>
+              </div>
+              <div>
+                <span className="label mb-2 block">Cover Plate</span>
+                <div className="grid grid-cols-6 gap-2">
+                  {COVER_OPTIONS.map((src) => (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, cover: src }))}
+                      className={cn(
+                        "aspect-[4/3] overflow-hidden rounded-lg border-2",
+                        form.cover === src ? "border-sig" : "border-transparent opacity-70 hover:opacity-100",
+                      )}
+                    >
+                      <img src={src} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-line bg-paper-100/70 px-6 py-4">
+              <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
+              <button type="submit" disabled={saving} className="btn-primary">
+                {saving ? <Spinner /> : <Plus className="h-4 w-4" />} Publish Blueprint
+              </button>
+            </div>
+          </motion.form>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export default function Blueprints() {
   const navigate = useNavigate();
   const { data: blueprints, setData: setBlueprints, loading, error } = useResource("/community/blueprints", { initial: [] });
   const [cat, setCat] = useState("All");
+  const [sort, setSort] = useState("stars");
   const [q, setQ] = useState("");
   const [preview, setPreview] = useState(null);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [cloningId, setCloningId] = useState(null);
+  const [launchingId, setLaunchingId] = useState(null);
 
   const categories = useMemo(() => ["All", ...new Set(blueprints.map((b) => b.category))], [blueprints]);
   const visible = useMemo(() => {
     const ql = q.trim().toLowerCase();
-    return blueprints.filter(
+    const filtered = blueprints.filter(
       (b) =>
         (cat === "All" || b.category === cat) &&
         (!ql ||
@@ -28,7 +181,12 @@ export default function Blueprints() {
           b.summary.toLowerCase().includes(ql) ||
           b.stack.some((s) => s.toLowerCase().includes(ql))),
     );
-  }, [blueprints, cat, q]);
+    return [...filtered].sort((a, b) => {
+      if (sort === "forks") return (b.forks || 0) - (a.forks || 0);
+      if (sort === "units") return (a.units_count || 0) - (b.units_count || 0);
+      return (b.stars || 0) - (a.stars || 0);
+    });
+  }, [blueprints, cat, q, sort]);
 
   const toggleStar = async (e, bpId) => {
     e.stopPropagation();
@@ -55,16 +213,36 @@ export default function Blueprints() {
     }
   };
 
+  const instantLaunch = async (bp) => {
+    setLaunchingId(bp.id);
+    try {
+      const { data: forked } = await api.post(`/community/blueprints/${bp.id}/fork`);
+      setBlueprints((list) => list.map((b) => (b.id === forked.blueprint.id ? forked.blueprint : b)));
+      const { data: mission } = await api.post("/missions", forked.mission_draft);
+      toast.success(`Launched "${bp.title}" — compiling charter…`);
+      navigate(`/app/missions/${mission.id}?compile=1`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setLaunchingId(null);
+    }
+  };
+
   return (
     <div>
       <PageHeader
         eyebrow="Collective Playbooks · Shared Templates"
         title="Verified Agent Blueprints"
-        description="Production-tested mission intents, constraints, and multi-wave architectures contributed by Archon fellows. Clone any blueprint straight into a new mission."
+        description="Production-tested mission intents, constraints, and multi-wave architectures contributed by Archon fellows. Clone any blueprint into the composer or launch and auto-compile immediately."
+        actions={
+          <button type="button" onClick={() => setPublishOpen(true)} className="btn-primary">
+            <Plus className="h-4 w-4" /> Publish Blueprint
+          </button>
+        }
       />
       <ErrorNote>{error}</ErrorNote>
 
-      <div className="mb-7 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mb-7 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {categories.map((c) => (
             <button
@@ -82,10 +260,17 @@ export default function Blueprints() {
             </button>
           ))}
         </div>
-        <label className="relative md:w-72">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by stack or domain…" className="field rounded-full pl-10" />
-        </label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort blueprints" className="field w-auto rounded-full py-2 text-[12.5px]">
+            <option value="stars">Most Starred</option>
+            <option value="forks">Most Cloned</option>
+            <option value="units">Fewest Units</option>
+          </select>
+          <label className="relative flex-1 sm:w-64 sm:flex-none">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by stack or domain…" className="field rounded-full pl-10" />
+          </label>
+        </div>
       </div>
 
       {loading && !blueprints.length ? (
@@ -93,6 +278,26 @@ export default function Blueprints() {
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="skeleton h-80" />
           ))}
+        </div>
+      ) : !visible.length ? (
+        <div className="sheet py-14 text-center">
+          <p className="font-serif text-2xl text-ink">No blueprints match this filter</p>
+          <p className="mt-2 text-sm text-ink-3">Clear your search or contribute a new agent playbook to the Collective.</p>
+          <div className="mt-5 flex justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCat("All");
+                setQ("");
+              }}
+              className="btn-ghost btn-sm"
+            >
+              Reset Filters
+            </button>
+            <button type="button" onClick={() => setPublishOpen(true)} className="btn-primary btn-sm">
+              Publish Blueprint
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
@@ -228,18 +433,26 @@ export default function Blueprints() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-line bg-paper-100/70 px-6 py-4">
-                <button type="button" onClick={(e) => toggleStar(e, preview.id)} className="btn-ghost">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-paper-100/70 px-6 py-4">
+                <button type="button" onClick={(e) => toggleStar(e, preview.id)} className="btn-ghost btn-sm">
                   <Star className={cn("h-4 w-4", preview.starred && "fill-sig text-sig")} /> {preview.starred ? "Starred" : "Star"} ({preview.stars})
                 </button>
-                <button type="button" onClick={() => cloneBlueprint(preview)} className="btn-signal">
-                  <Rocket className="h-4 w-4" /> Clone into New Mission
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => cloneBlueprint(preview)} disabled={cloningId === preview.id} className="btn-ghost btn-sm">
+                    <GitFork className="h-3.5 w-3.5" /> Edit in Composer
+                  </button>
+                  <button type="button" onClick={() => instantLaunch(preview)} disabled={launchingId === preview.id} className="btn-signal btn-sm">
+                    {launchingId === preview.id ? <Spinner className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+                    Instant Launch &amp; Compile
+                  </button>
+                </div>
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      <PublishModal open={publishOpen} onClose={() => setPublishOpen(false)} onCreated={(bp) => setBlueprints((list) => [bp, ...list])} />
     </div>
   );
 }

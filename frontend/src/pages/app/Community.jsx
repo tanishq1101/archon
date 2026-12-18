@@ -10,6 +10,7 @@ import {
   PenSquare,
   Search,
   Send,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -22,7 +23,15 @@ import { EDITORIAL_GALLERY, SHOWCASE_VIDEOS } from "@/lib/constants";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["All", "Architecture", "Security Gates", "Playbooks", "Research", "Showcase"];
+const CATEGORIES = ["All", "Saved", "Architecture", "Security Gates", "Playbooks", "Research", "Showcase"];
+const GUILD_OPTIONS = [
+  "Distributed Systems",
+  "Verification & Audit",
+  "Context Architecture",
+  "Capital Systems",
+  "Product & Design Systems",
+  "Agent Economics",
+];
 const COVER_CHOICES = EDITORIAL_GALLERY.slice(0, 8);
 
 function ComposerModal({ open, onClose, onCreated }) {
@@ -36,18 +45,37 @@ function ComposerModal({ open, onClose, onCreated }) {
     cover: COVER_CHOICES[0].src,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [validationError, setValidationError] = useState(null);
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (e) => {
+    setValidationError(null);
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
-    if (form.title.trim().length < 4 || form.body.trim().length < 10) return;
+    const title = form.title.trim();
+    const body = form.body.trim();
+    const summary = (form.summary.trim() || body.slice(0, 160)).trim();
+    if (title.length < 4) {
+      setValidationError("Headline must be at least 4 characters.");
+      return;
+    }
+    if (summary.length < 10) {
+      setValidationError("Executive summary must be at least 10 characters.");
+      return;
+    }
+    if (body.length < 10) {
+      setValidationError("Dispatch content must be at least 10 characters.");
+      return;
+    }
     setSubmitting(true);
+    setValidationError(null);
     try {
       const payload = {
-        title: form.title,
-        summary: form.summary || form.body.slice(0, 160),
-        body: form.body,
+        title,
+        summary,
+        body,
         category: form.category,
         guild: form.guild,
         tags: form.tagsText.split(",").map((t) => t.trim()).filter(Boolean),
@@ -67,7 +95,7 @@ function ComposerModal({ open, onClose, onCreated }) {
       });
       onClose();
     } catch (err) {
-      toast.error(errorMessage(err));
+      setValidationError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -103,10 +131,12 @@ function ComposerModal({ open, onClose, onCreated }) {
             </div>
 
             <div className="flex-1 space-y-4 overflow-y-auto p-6">
+              <ErrorNote>{validationError}</ErrorNote>
               <div>
                 <label className="label mb-1.5 block">Headline</label>
                 <input
                   required
+                  minLength={4}
                   value={form.title}
                   onChange={set("title")}
                   placeholder="e.g. Zero-Downtime Postgres Sharding with Parallel Agent Waves"
@@ -114,17 +144,25 @@ function ComposerModal({ open, onClose, onCreated }) {
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="label mb-1.5 block">Category</label>
                   <select value={form.category} onChange={set("category")} className="field">
-                    {CATEGORIES.filter((c) => c !== "All").map((c) => (
+                    {CATEGORIES.filter((c) => c !== "All" && c !== "Saved").map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="label mb-1.5 block">Tags (comma separated)</label>
+                  <label className="label mb-1.5 block">Guild</label>
+                  <select value={form.guild} onChange={set("guild")} className="field">
+                    {GUILD_OPTIONS.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label mb-1.5 block">Tags</label>
                   <input value={form.tagsText} onChange={set("tagsText")} className="field" />
                 </div>
               </div>
@@ -133,9 +171,10 @@ function ComposerModal({ open, onClose, onCreated }) {
                 <label className="label mb-1.5 block">Executive Summary</label>
                 <input
                   required
+                  minLength={10}
                   value={form.summary}
                   onChange={set("summary")}
-                  placeholder="One crisp sentence summarizing the finding or playbook."
+                  placeholder="One crisp sentence summarizing the finding or playbook (min 10 chars)."
                   className="field"
                 />
               </div>
@@ -144,6 +183,7 @@ function ComposerModal({ open, onClose, onCreated }) {
                 <label className="label mb-1.5 block">Dispatch Content</label>
                 <textarea
                   required
+                  minLength={10}
                   rows={5}
                   value={form.body}
                   onChange={set("body")}
@@ -191,23 +231,30 @@ function ComposerModal({ open, onClose, onCreated }) {
 export default function Community() {
   const { data: posts, setData: setPosts, loading, error } = useResource("/community/posts", { initial: [] });
   const [category, setCategory] = useState("All");
+  const [sort, setSort] = useState("recent");
   const [q, setQ] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [commentText, setCommentText] = useState({});
 
   const visible = useMemo(() => {
-    return posts.filter((p) => {
-      const catOk = category === "All" || p.category === category;
+    const filtered = posts.filter((p) => {
+      const catOk = category === "All" || (category === "Saved" ? p.bookmarked : p.category === category);
       const ql = q.trim().toLowerCase();
       const qOk =
         !ql ||
         p.title.toLowerCase().includes(ql) ||
         p.summary.toLowerCase().includes(ql) ||
+        p.guild.toLowerCase().includes(ql) ||
         p.tags.some((t) => t.toLowerCase().includes(ql));
       return catOk && qOk;
     });
-  }, [posts, category, q]);
+    return [...filtered].sort((a, b) => {
+      if (sort === "popular") return (b.likes || 0) - (a.likes || 0);
+      if (sort === "discussed") return (b.comments?.length || 0) - (a.comments?.length || 0);
+      return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+    });
+  }, [posts, category, q, sort]);
 
   const updatePost = (updated) => {
     setPosts((list) => list.map((p) => (p.id === updated.id ? updated : p)));
@@ -227,6 +274,16 @@ export default function Community() {
       const { data } = await api.post(`/community/posts/${postId}/bookmark`);
       updatePost(data);
       toast.success(data.bookmarked ? "Saved to your reading folio" : "Removed from saved");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
+  const deletePost = async (postId) => {
+    try {
+      await api.delete(`/community/posts/${postId}`);
+      setPosts((list) => list.filter((p) => p.id !== postId));
+      toast.success("Dispatch deleted");
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -261,8 +318,8 @@ export default function Community() {
 
       <ErrorNote>{error}</ErrorNote>
 
-      {/* Filter & Search Bar */}
-      <div className="mb-7 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {/* Filter, Sort & Search Bar */}
+      <div className="mb-7 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((c) => (
             <button
@@ -280,15 +337,22 @@ export default function Community() {
             </button>
           ))}
         </div>
-        <label className="relative md:w-72">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search dispatches or tags…"
-            className="field rounded-full pl-10"
-          />
-        </label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort dispatches" className="field w-auto rounded-full py-2 text-[12.5px]">
+            <option value="recent">Most Recent</option>
+            <option value="popular">Most Appreciated</option>
+            <option value="discussed">Most Discussed</option>
+          </select>
+          <label className="relative flex-1 sm:w-64 sm:flex-none">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search dispatches or tags…"
+              className="field rounded-full pl-10"
+            />
+          </label>
+        </div>
       </div>
 
       <div className="grid gap-7 xl:grid-cols-[minmax(0,1.65fr)_340px]">
@@ -298,6 +362,26 @@ export default function Community() {
             <div className="space-y-4">
               <div className="skeleton h-64" />
               <div className="skeleton h-64" />
+            </div>
+          ) : !visible.length ? (
+            <div className="sheet py-14 text-center">
+              <p className="font-serif text-2xl text-ink">No matching dispatches</p>
+              <p className="mt-2 text-sm text-ink-3">Try clearing your filter or publish the first dispatch on this topic.</p>
+              <div className="mt-5 flex justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategory("All");
+                    setQ("");
+                  }}
+                  className="btn-ghost btn-sm"
+                >
+                  Reset Filters
+                </button>
+                <button type="button" onClick={() => setComposerOpen(true)} className="btn-primary btn-sm">
+                  Publish Dispatch
+                </button>
+              </div>
             </div>
           ) : (
             visible.map((post, idx) => {
@@ -350,9 +434,14 @@ export default function Community() {
 
                         <div className="mt-3.5 flex flex-wrap gap-1.5">
                           {post.tags.map((t) => (
-                            <span key={t} className="chip text-[10.5px]">
+                            <button
+                              key={t}
+                              type="button"
+                              onClick={() => setQ(t)}
+                              className="chip cursor-pointer text-[10.5px] transition-colors hover:border-forest hover:bg-sig-tint hover:text-ink"
+                            >
                               {t}
-                            </span>
+                            </button>
                           ))}
                         </div>
                       </div>
@@ -393,6 +482,17 @@ export default function Community() {
                           >
                             <Bookmark className={cn("h-3.5 w-3.5", post.bookmarked && "fill-current")} />
                           </button>
+                          {post.is_owner && (
+                            <button
+                              type="button"
+                              onClick={() => deletePost(post.id)}
+                              aria-label="Delete dispatch"
+                              title="Delete your dispatch"
+                              className="grid h-7 w-7 place-items-center rounded-full border border-line-strong text-ink-3 transition-colors hover:border-stop/40 hover:bg-stop-tint hover:text-stop"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
 
                         <button
@@ -486,7 +586,7 @@ export default function Community() {
                   </span>
                   <div>
                     <div className="text-[14px] font-semibold text-ink">Blueprints Library</div>
-                    <div className="text-[12px] text-ink-3">8 verified multi-agent templates</div>
+                    <div className="text-[12px] text-ink-3">Verified multi-agent templates</div>
                   </div>
                 </div>
                 <ArrowRight className="h-4 w-4 text-ink-4 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
@@ -510,7 +610,7 @@ export default function Community() {
             <div className="label mb-3">Visual Monograph Preview</div>
             <div className="grid grid-cols-3 gap-2">
               {EDITORIAL_GALLERY.slice(4, 13).map((item) => (
-                <div key={item.id} className="aspect-square overflow-hidden rounded-lg bg-forest-deep">
+                <div key={item.id} className="aspect-square overflow-hidden rounded-lg bg-forest-deep" title={item.title}>
                   <img src={item.src} alt={item.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 hover:scale-110" />
                 </div>
               ))}

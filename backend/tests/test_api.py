@@ -132,3 +132,32 @@ def test_rank_prefers_title_and_ignores_stopwords():
     docs = [{"title": "Auth design", "content": "tokens are verified"}, {"title": "Misc", "content": "the and of auth"}]
     assert rank("the auth", docs)[0][1]["title"] == "Auth design"
     assert rank("the and of", docs) == []
+
+
+def test_wave_dispatch_collisions_and_seed_demo(client):
+    seeded = client.post("/api/stats/seed-demo", headers=USER_A)
+    assert seeded.status_code == 201
+    mid = seeded.json()["mission_id"]
+    detail = client.get(f"/api/missions/{mid}", headers=USER_A).json()
+    assert len(detail["units"]) >= 6
+    assert "collisions" in detail
+
+    # Create two parallel units in wave 1 sharing a file path and verify collision detection
+    m2 = make_mission(client)
+    a = client.post("/api/units", json={"mission_id": m2["id"], "title": "Auth A", "files": ["src/auth/**"]}, headers=USER_A).json()
+    b = client.post("/api/units", json={"mission_id": m2["id"], "title": "Auth B", "files": ["src/auth/jwt.py"]}, headers=USER_A).json()
+    d2 = client.get(f"/api/missions/{m2['id']}", headers=USER_A).json()
+    assert len(d2["collisions"]) == 1
+    assert set(d2["collisions"][0]["units"]) == {a["key"], b["key"]}
+
+    # Dispatch wave moves ready wave 1 units to in_progress
+    dispatched = client.post(f"/api/missions/{m2['id']}/dispatch-wave", headers=USER_A)
+    assert dispatched.status_code == 200
+    assert dispatched.json()["wave"] == 1
+    assert set(dispatched.json()["dispatched"]) == {a["key"], b["key"]}
+
+    # Actual tokens update persists
+    patched = client.patch(f"/api/units/{a['id']}", json={"actual_tokens": 42000}, headers=USER_A)
+    assert patched.status_code == 200
+    assert patched.json()["actual_tokens"] == 42000
+

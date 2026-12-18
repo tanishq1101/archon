@@ -185,7 +185,7 @@ async def decompose(request: Request, data: DecomposeIn, current_user=Depends(ge
                                     f"Autonomy: {m['autonomy']}\nReturn the JSON object only."},
     ]
     try:
-        content = await ai_engine.complete("decompose", messages, {"title": m["title"]})
+        content = await ai_engine.complete("decompose", messages, {"title": m["title"], "stack": m["stack"]})
     except ai_engine.AIError as err:
         raise HTTPException(status_code=502, detail=str(err))
     raw_units = ai_engine.parse_units(content)
@@ -235,11 +235,13 @@ async def review(request: Request, data: ReviewIn, current_user=Depends(get_curr
     uid = current_user["id"]
     criteria = data.criteria.strip()
     unit = None
+    unit_files: List[str] = []
     if data.unit_id:
         unit = await db.units.find_one({"id": data.unit_id, "user_id": uid})
         if not unit:
             raise HTTPException(status_code=404, detail="Unit not found")
         meta = unit_meta(unit)
+        unit_files = meta.get("files") or []
         if not criteria:
             criteria = "\n".join(f"- {a}" for a in meta.get("acceptance", []))
         brief = f"Unit {meta.get('key', '')}: {unit.get('title', '')}\n\nBrief:\n{unit.get('description', '')[:3000]}\n\n"
@@ -252,15 +254,17 @@ async def review(request: Request, data: ReviewIn, current_user=Depends(get_curr
     ]
 
     async def save(text: str):
-        first = text.splitlines()[0].upper() if text else ""
+        lines = text.splitlines()
+        first = lines[0].upper() if lines else ""
         verdict = "PASS" if "PASS" in first else "FAIL" if "FAIL" in first else "NEEDS CHANGES"
+        summary = lines[1].strip()[:240] if len(lines) > 1 else ""
         await log_event(uid, "review." + verdict.lower().replace(" ", "_"), unit.get("title", "Ad-hoc diff") if unit else "Ad-hoc diff")
         if unit:
             meta = dict(unit_meta(unit))
-            meta["review"] = {"verdict": verdict, "at": now_iso()}
+            meta["review"] = {"verdict": verdict, "summary": summary, "at": now_iso()}
             await db.units.update({"id": unit["id"], "user_id": uid}, {"meta": meta})
 
-    return sse_response(tee(ai_engine.stream("review", messages, {"diff": data.diff, "criteria": criteria}), save))
+    return sse_response(tee(ai_engine.stream("review", messages, {"diff": data.diff, "criteria": criteria, "unit_files": unit_files}), save))
 
 
 @router.post("/ask")

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,8 +12,6 @@ import {
   Layers,
   MessageSquare,
   Network,
-  Pause,
-  Play,
   ScrollText,
   ShieldCheck,
   Star,
@@ -22,9 +20,9 @@ import {
 } from "lucide-react";
 import MarketingNav from "@/components/layout/MarketingNav";
 import Footer from "@/components/layout/Footer";
+import HeroScrollShowcase from "@/components/landing/HeroScrollShowcase";
 import VideoShowcase from "@/components/common/VideoShowcase";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/common/Motion";
-import { CountUp } from "@/components/common/Numbers";
 import { useAuth } from "@/context/AuthContext";
 import { EDITORIAL_GALLERY, SHOWCASE_VIDEOS } from "@/lib/constants";
 import { api } from "@/lib/api";
@@ -153,195 +151,6 @@ const FALLBACK_OVERVIEW = {
     { id: "guild-economics", name: "Agent Economics & Benchmarks", members: 840, blueprints: 19, cover: "/images/blueprint-distributed.jpg", lead: "Kenji Takahashi" },
   ],
 };
-
-function HeroSection({ metrics }) {
-  const { user } = useAuth();
-  const videoRef = useRef(null);
-  const heroRef = useRef(null);
-  const [playing, setPlaying] = useState(true);
-  const [filmOpen, setFilmOpen] = useState(false);
-
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-  const videoScale = useTransform(scrollYProgress, [0, 1], [1.0, 1.12]);
-  const videoY = useTransform(scrollYProgress, [0, 1], ["0%", "14%"]);
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.15]);
-
-  const togglePlay = () => {
-    const el = videoRef.current;
-    if (!el) return;
-    if (el.paused) {
-      el.play().catch(() => {});
-      setPlaying(true);
-    } else {
-      el.pause();
-      setPlaying(false);
-    }
-  };
-
-  return (
-    <section ref={heroRef} className="relative min-h-[96svh] overflow-hidden bg-forest-deep text-paper-50">
-      {/* Parallax Full-Bleed Cinema Video Backdrop */}
-      <motion.div style={{ scale: videoScale, y: videoY }} className="absolute inset-0">
-        <video
-          ref={videoRef}
-          src={SHOWCASE_VIDEOS.hero.src}
-          poster={SHOWCASE_VIDEOS.hero.poster}
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="h-full w-full object-cover opacity-65"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-forest-deep/70 via-forest-deep/40 to-forest-deep/95" />
-        <div className="absolute inset-0 bg-gradient-to-r from-forest-deep/80 via-forest-deep/30 to-transparent" />
-      </motion.div>
-
-      <motion.div
-        style={{ opacity: contentOpacity }}
-        className="relative z-10 mx-auto flex min-h-[96svh] max-w-[1380px] flex-col justify-between px-5 pb-10 pt-28 md:px-10 md:pt-36"
-      >
-        <div className="max-w-3xl">
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-6 flex items-center gap-3"
-          >
-            <span className="h-px w-10 bg-sig-light" />
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-sig-light">
-              Archon Capital-Grade Agentic Platform &amp; Collective
-            </span>
-          </motion.div>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="display text-[48px] text-paper-50 sm:text-[68px] lg:text-[84px]"
-          >
-            Autonomous code,
-            <br />
-            governed with{" "}
-            <span className="italic text-sig-light">institutional</span> precision.
-          </motion.h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-7 max-w-xl text-[16.5px] leading-8 text-paper-200/85 md:text-[18px]"
-          >
-            Archon unifies specification charters, parallel multi-agent work graphs, deterministic review gates, and a
-            curated community of builders sharing battle-tested agent blueprints.
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-9 flex flex-wrap items-center gap-3.5"
-          >
-            <Link
-              to={user ? "/app" : "/sign-in"}
-              className="btn h-12 bg-paper-50 px-7 text-[14.5px] font-semibold text-forest hover:bg-sig-tint"
-            >
-              Open the Console <ArrowUpRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/app/community"
-              className="btn h-12 border border-white/25 bg-white/10 px-7 text-[14.5px] text-paper-50 backdrop-blur-md hover:border-sig-light hover:bg-white/15"
-            >
-              Join the Collective
-            </Link>
-            <button
-              type="button"
-              onClick={() => setFilmOpen(true)}
-              className="btn h-12 border border-transparent px-4 text-[13.5px] text-sig-light hover:text-paper-50"
-            >
-              <span className="grid h-8 w-8 place-items-center rounded-full border border-sig-light/50 bg-sig/15">
-                <Play className="ml-0.5 h-3.5 w-3.5" />
-              </span>
-              Watch Film (0:14)
-            </button>
-          </motion.div>
-        </div>
-
-        {/* Institutional Telemetry Strip + Video Playback Control */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.38, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-16 border-t border-white/15 pt-7"
-        >
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-center">
-            {[
-              ["Active Builders", metrics.builders, "across 6 guilds"],
-              ["Shared Blueprints", metrics.blueprints, "verified playbooks"],
-              ["Gated Merges", metrics.verified_merges, "zero-collision waves"],
-              ["First-Pass Rate", 89, "% acceptance parity"],
-            ].map(([label, val, sub]) => (
-              <div key={label}>
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper-300/65">{label}</div>
-                <div className="mt-1 font-serif text-[32px] leading-none text-paper-50 md:text-[38px]">
-                  <CountUp value={val} />
-                  {label === "First-Pass Rate" && <span className="text-[22px] text-sig-light">%</span>}
-                </div>
-                <div className="mt-1 text-[12px] text-paper-300/60">{sub}</div>
-              </div>
-            ))}
-
-            <div className="col-span-2 flex items-center justify-end gap-2.5 sm:col-span-4 lg:col-span-1">
-              <button
-                type="button"
-                onClick={togglePlay}
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-forest-deep/65 px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-paper-100 backdrop-blur-md transition-colors hover:border-sig-light"
-              >
-                {playing ? <Pause className="h-3.5 w-3.5 text-sig-light" /> : <Play className="h-3.5 w-3.5 text-sig-light" />}
-                {playing ? "Pause Reel" : "Play Reel"}
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      </motion.div>
-
-      {/* Fullscreen Hero Film Modal */}
-      <AnimatePresence>
-        {filmOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setFilmOpen(false)}
-            className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/92 p-4 backdrop-blur-md sm:p-8"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-5xl overflow-hidden rounded-3xl border border-white/15 bg-forest-deep shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-                <div>
-                  <div className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">Keynote Showcase</div>
-                  <div className="font-serif text-xl text-paper-50">Archon · The Institutional Agentic Platform</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFilmOpen(false)}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-paper-200 hover:border-sig-light hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <video src={SHOWCASE_VIDEOS.hero.src} poster={SHOWCASE_VIDEOS.hero.poster} controls autoPlay loop className="aspect-video w-full object-cover" />
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </section>
-  );
-}
 
 function ThesisSection() {
   const triptych = [
@@ -516,12 +325,18 @@ function ArchitectureSection() {
 }
 
 function EditorialGallerySection() {
-  const categories = ["All", "Architecture", "Systems", "Verification", "Workspaces", "Monograph"];
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(EDITORIAL_GALLERY.map((g) => g.category)))],
+    [],
+  );
   const [cat, setCat] = useState("All");
   const [expanded, setExpanded] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState(null);
 
-  const filtered = cat === "All" ? EDITORIAL_GALLERY : EDITORIAL_GALLERY.filter((g) => g.category === cat);
+  const filtered = useMemo(
+    () => (cat === "All" ? EDITORIAL_GALLERY : EDITORIAL_GALLERY.filter((g) => g.category === cat)),
+    [cat],
+  );
   const visible = expanded ? filtered : filtered.slice(0, 12);
 
   useEffect(() => {
@@ -551,24 +366,29 @@ function EditorialGallerySection() {
             </h2>
           </Reveal>
           <div className="flex flex-wrap gap-1.5">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  setCat(c);
-                  setExpanded(false);
-                }}
-                className={cn(
-                  "rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-all",
-                  cat === c
-                    ? "bg-forest text-paper-50 shadow-sm"
-                    : "border border-line-strong bg-paper-50 text-ink-3 hover:border-ink/40 hover:text-ink",
-                )}
-              >
-                {c}
-              </button>
-            ))}
+            {categories.map((c) => {
+              const count = c === "All" ? EDITORIAL_GALLERY.length : EDITORIAL_GALLERY.filter((g) => g.category === c).length;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setCat(c);
+                    setExpanded(false);
+                    setLightboxIdx(null);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-all",
+                    cat === c
+                      ? "bg-forest text-paper-50 shadow-sm"
+                      : "border border-line-strong bg-paper-50 text-ink-3 hover:border-ink/40 hover:text-ink",
+                  )}
+                >
+                  <span>{c}</span>
+                  <span className={cn("font-mono text-[10px]", cat === c ? "text-sig-light" : "text-ink-4")}>{count}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -961,7 +781,7 @@ export default function Landing() {
     <div className="min-h-screen bg-paper">
       <MarketingNav transparent />
       <main>
-        <HeroSection metrics={overview.metrics} />
+        <HeroScrollShowcase metrics={overview.metrics} />
         <ThesisSection />
         <ArchitectureSection />
         <EditorialGallerySection />

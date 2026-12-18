@@ -119,3 +119,37 @@ def creates_cycle(units: List[dict], key: str, new_deps: List[str]) -> bool:
         seen.add(cur)
         stack.extend(deps.get(cur, []))
     return False
+
+
+def _paths_overlap(a: str, b: str) -> bool:
+    """Heuristic glob overlap check for file ownership boundaries."""
+    na = a.strip().lstrip("./").rstrip("/*")
+    nb = b.strip().lstrip("./").rstrip("/*")
+    if not na or not nb:
+        return False
+    return na == nb or na.startswith(nb + "/") or nb.startswith(na + "/")
+
+
+def file_collisions(units: List[dict]) -> List[dict]:
+    """Return pairs of units in the same parallel wave claiming overlapping file scopes."""
+    by_wave: Dict[int, List[dict]] = {}
+    for u in units:
+        if u.get("status") == "done":
+            continue
+        by_wave.setdefault(int(u.get("sprint") or 1), []).append(u)
+
+    collisions: List[dict] = []
+    for wave, group in sorted(by_wave.items()):
+        for i in range(len(group)):
+            ua = group[i]
+            fa = (ua.get("meta") or {}).get("files") or []
+            ka = (ua.get("meta") or {}).get("key", "")
+            for j in range(i + 1, len(group)):
+                ub = group[j]
+                fb = (ub.get("meta") or {}).get("files") or []
+                kb = (ub.get("meta") or {}).get("key", "")
+                overlaps = sorted({p for p in fa for q in fb if _paths_overlap(p, q)})
+                if overlaps:
+                    collisions.append({"wave": wave, "units": [ka, kb], "paths": overlaps[:4]})
+    return collisions
+

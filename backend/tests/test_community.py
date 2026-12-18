@@ -62,3 +62,22 @@ def test_blueprints_and_guilds(client):
     joined = client.post(f"/api/community/guilds/{gid}/toggle", headers=USER_A)
     assert joined.status_code == 200
     assert joined.json()["joined"] is True
+
+    gdetail = client.get(f"/api/community/guilds/{gid}", headers=USER_A)
+    assert gdetail.status_code == 200
+    assert gdetail.json()["guild"]["id"] == gid
+
+    pub = client.post(
+        "/api/community/blueprints",
+        json={
+            "title": "Realtime Fraud Scoring Mesh",
+            "category": "Financial Systems",
+            "summary": "Low-latency streaming fraud scoring pipeline with review gate invariants.",
+            "intent": "Build a streaming fraud scoring service with sub-50ms p99 latency and audit logs.",
+            "stack": ["Go", "PostgreSQL", "Redis"],
+        },
+        headers=USER_A,
+    )
+    assert pub.status_code == 201
+    assert pub.json()["title"] == "Realtime Fraud Scoring Mesh"
+

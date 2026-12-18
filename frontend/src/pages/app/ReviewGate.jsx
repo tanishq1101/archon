@@ -1,7 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleCheck, FileDiff, GitMerge, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Square, TriangleAlert } from "lucide-react";
+import {
+  CircleCheck,
+  Code2,
+  Copy,
+  Eye,
+  FileDiff,
+  GitMerge,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldX,
+  Square,
+  TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
@@ -11,7 +24,11 @@ import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
 import { STATUS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-const SAMPLE_DIFF = `diff --git a/src/routes/export.ts b/src/routes/export.ts
+const SAMPLE_DIFFS = {
+  fail: {
+    label: "Failing (Secret + SQLi)",
+    criteria: "- Export respects the date filter\n- Unauthenticated requests return 401\n- No raw SQL concatenation or leaked secrets",
+    diff: `diff --git a/src/routes/export.ts b/src/routes/export.ts
 --- a/src/routes/export.ts
 +++ b/src/routes/export.ts
 @@ -1,6 +1,18 @@
@@ -27,7 +44,62 @@ const SAMPLE_DIFF = `diff --git a/src/routes/export.ts b/src/routes/export.ts
 +  console.log("exporting", rows.length);
 +  res.type("text/csv").send(toCsv(rows));
 +});
-`;
+`,
+  },
+  changes: {
+    label: "Needs Changes (No Tests)",
+    criteria: "- Export endpoint filters by ISO date range\n- Errors are handled and logged cleanly",
+    diff: `diff --git a/src/routes/export.ts b/src/routes/export.ts
+--- a/src/routes/export.ts
++++ b/src/routes/export.ts
+@@ -1,6 +1,15 @@
+ import { Router } from "express";
++import { db } from "../db";
+
+ export const exportRouter = Router();
++
++exportRouter.get("/invoices.csv", async (req, res) => {
++  try {
++    const rows = await db.query("SELECT id, amount_cents FROM invoices WHERE created_at >= $1", [req.query.from]);
++    // TODO: validate ISO date format
++    res.type("text/csv").send(toCsv(rows));
++  } catch (e) {}
++});
+`,
+  },
+  pass: {
+    label: "Passing (Clean + Tested)",
+    criteria: "- Export respects the date filter\n- Unauthenticated requests return 401\n- Parameterized SQL query with unit test coverage",
+    diff: `diff --git a/src/routes/exports.py b/src/routes/exports.py
+--- a/src/routes/exports.py
++++ b/src/routes/exports.py
+@@ -1,4 +1,18 @@
++from fastapi import APIRouter, Depends, HTTPException
++from src.auth import require_tenant_user
++from src.db import fetch_invoices
++
++router = APIRouter()
++
++@router.get("/api/invoices/export")
++async def export_invoices(date_from: str, date_to: str, user=Depends(require_tenant_user)):
++    if not user:
++        raise HTTPException(status_code=401, detail="Unauthorized")
++    rows = await fetch_invoices(tenant_id=user.tenant_id, date_from=date_from, date_to=date_to)
++    return {"count": len(rows), "rows": rows}
+diff --git a/tests/test_exports.py b/tests/test_exports.py
+--- a/tests/test_exports.py
++++ b/tests/test_exports.py
+@@ -0,0 +1,10 @@
++def test_export_requires_auth(client):
++    resp = client.get("/api/invoices/export?date_from=2026-01-01&date_to=2026-12-31")
++    assert resp.status_code == 401
++
++def test_export_respects_date_filter(authed_client):
++    resp = authed_client.get("/api/invoices/export?date_from=2026-01-01&date_to=2026-06-30")
++    assert resp.status_code == 200
+`,
+  },
+};
 
 const VERDICTS = {
   PASS: { icon: ShieldCheck, stamp: "border-go bg-go-tint text-go", band: "bg-go", label: "Pass", note: "Every criterion met with evidence." },
@@ -56,6 +128,33 @@ function diffStats(diff) {
   return { files: files.size, add, del };
 }
 
+function DiffPreview({ diff }) {
+  const lines = diff.split("\n");
+  return (
+    <div className="max-h-[360px] overflow-auto rounded-xl border border-line bg-forest p-3 font-mono text-[12px] leading-5 text-paper-100">
+      {lines.map((line, i) => {
+        const isAdd = line.startsWith("+") && !line.startsWith("+++");
+        const isDel = line.startsWith("-") && !line.startsWith("---");
+        const isMeta = line.startsWith("diff ") || line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@");
+        return (
+          <div
+            key={i}
+            className={cn(
+              "flex gap-3 whitespace-pre-wrap break-all px-2 py-0.5",
+              isAdd && "bg-go/25 text-paper-50",
+              isDel && "bg-stop/30 text-paper-200",
+              isMeta && "bg-white/5 text-sig-light",
+            )}
+          >
+            <span className="w-7 shrink-0 select-none text-right text-paper-300/45">{i + 1}</span>
+            <span>{line || " "}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function ReviewGate() {
   const [params] = useSearchParams();
   const review = useStream();
@@ -65,18 +164,56 @@ export default function ReviewGate() {
   const { data: units, reload: reloadUnits } = useResource(missionId ? `/units?mission_id=${missionId}` : null, { initial: [], skip: !missionId });
   const [criteria, setCriteria] = useState("");
   const [diff, setDiff] = useState("");
+  const [previewDiff, setPreviewDiff] = useState(false);
+  const [sessionRuns, setSessionRuns] = useState([]);
+  const syncedUnitIdRef = useRef("");
 
   const unit = units.find((u) => u.id === unitId);
+
+  // Only sync unit criteria when the selected unit ID actually changes (avoid wiping edits on reloadUnits)
   useEffect(() => {
-    if (unit) setCriteria(unit.acceptance.map((a) => `- ${a}`).join("\n"));
-  }, [unit]);
+    if (unit && syncedUnitIdRef.current !== unit.id) {
+      syncedUnitIdRef.current = unit.id;
+      setCriteria(unit.acceptance.map((a) => `- ${a}`).join("\n"));
+    } else if (!unitId) {
+      syncedUnitIdRef.current = "";
+    }
+  }, [unit, unitId]);
 
   const stats = useMemo(() => diffStats(diff), [diff]);
   const body = review.output.split("\n").slice(1).join("\n").trim();
   const verdict = parseVerdict(review.output);
   const v = verdict && VERDICTS[verdict];
 
-  const run = () => review.run("/ai/review", { diff, criteria, unit_id: unitId || null }).then(() => unitId && reloadUnits());
+  const loadSample = (key) => {
+    const s = SAMPLE_DIFFS[key];
+    if (!s) return;
+    setDiff(s.diff);
+    if (!unit) setCriteria(s.criteria);
+    toast.success(`Loaded "${s.label}" sample diff`);
+  };
+
+  const run = async () => {
+    const out = await review.run("/ai/review", { diff, criteria, unit_id: unitId || null });
+    if (out) {
+      const vd = parseVerdict(out) || "NEEDS CHANGES";
+      setSessionRuns((prev) => [
+        { id: Date.now(), label: unit ? `${unit.key} · ${unit.title}` : "Ad-hoc diff", verdict: vd, output: out, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) },
+        ...prev.slice(0, 5),
+      ]);
+    }
+    if (unitId) reloadUnits();
+  };
+
+  const copyRemediationPrompt = () => {
+    const prompt = [
+      `The Archon Review Gate returned ${verdict}${unit ? ` for unit ${unit.key} (${unit.title})` : ""}.`,
+      "Fix every finding listed below without changing files outside scope, re-run tests, and return an updated unified diff:",
+      "",
+      review.output,
+    ].join("\n");
+    navigator.clipboard.writeText(prompt).then(() => toast.success("Remediation prompt copied for your agent"));
+  };
 
   const setUnitStatus = async (status) => {
     try {
@@ -95,94 +232,164 @@ export default function ReviewGate() {
       <PageHeader
         eyebrow="Review Gate · Deterministic Verification"
         title="Nothing merges on an agent's word"
-        description="Submit any agent diff or branch output. Archon audits acceptance criteria against evidence and flags security leaks, injection risks, and missing tests."
+        description="Submit any agent diff or branch output. Archon audits acceptance criteria against evidence and flags security leaks, injection risks, scope drift, and missing tests."
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="sheet min-w-0 overflow-hidden">
-          <div className="sheet-head bg-paper-100/70">
-            <span className="label text-ink">Diff Submission</span>
-            <span className="chip">{unit ? unit.key : "Ad-Hoc Audit"}</span>
-          </div>
-          <div className="space-y-5 p-6">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="label mb-1.5 block">Mission</span>
-                <select
-                  value={missionId}
-                  onChange={(e) => {
-                    setMissionId(e.target.value);
-                    setUnitId("");
-                  }}
-                  className="field"
-                >
-                  <option value="">Ad-hoc review</option>
-                  {missions.map((m) => (
-                    <option key={m.id} value={m.id}>{m.title}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="label mb-1.5 block">Work Unit</span>
-                <select value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={!missionId} className="field disabled:opacity-40">
-                  <option value="">{missionId ? "Choose a unit" : "Select a mission first"}</option>
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>{u.key} · {u.title}</option>
-                  ))}
-                </select>
-              </label>
+        <div className="space-y-5">
+          <div className="sheet min-w-0 overflow-hidden">
+            <div className="sheet-head bg-paper-100/70">
+              <span className="label text-ink">Diff Submission</span>
+              <span className="chip">{unit ? unit.key : "Ad-Hoc Audit"}</span>
             </div>
-
-            <label className="block">
-              <span className="mb-1.5 flex justify-between">
-                <span className="label">Acceptance Criteria</span>
-                <span className="font-mono text-[11px] text-ink-3">{criteriaCount} checks</span>
-              </span>
-              <textarea value={criteria} onChange={(e) => setCriteria(e.target.value)} rows={4} placeholder="- Export respects the date filter&#10;- Unauthenticated requests return 401" className="field leading-6" />
-            </label>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="label">Diff or Agent Output</span>
-                <div className="flex items-center gap-3">
-                  {diff && (
-                    <span className="font-mono text-[11px] text-ink-3">
-                      {stats.files} files <span className="text-go">+{stats.add}</span> <span className="text-stop">-{stats.del}</span>
-                    </span>
-                  )}
-                  {!diff && (
-                    <button
-                      type="button"
-                      className="font-mono text-[11px] uppercase tracking-wider text-sig-deep underline underline-offset-4 hover:text-ink"
-                      onClick={() => setDiff(SAMPLE_DIFF)}
-                    >
-                      Load sample diff
-                    </button>
-                  )}
-                </div>
+            <div className="space-y-5 p-6">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="label mb-1.5 block">Mission</span>
+                  <select
+                    value={missionId}
+                    onChange={(e) => {
+                      setMissionId(e.target.value);
+                      setUnitId("");
+                    }}
+                    className="field"
+                  >
+                    <option value="">Ad-hoc review</option>
+                    {missions.map((m) => (
+                      <option key={m.id} value={m.id}>{m.title}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="label mb-1.5 block">Work Unit</span>
+                  <select value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={!missionId} className="field disabled:opacity-40">
+                    <option value="">{missionId ? "Choose a unit" : "Select a mission first"}</option>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>{u.key} · {u.title}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
-              <textarea
-                value={diff}
-                onChange={(e) => setDiff(e.target.value)}
-                rows={15}
-                spellCheck={false}
-                placeholder="git diff main...agent/branch | pbcopy, then paste here"
-                className="field bg-forest font-mono text-[12px] leading-5 text-paper-100 placeholder:text-paper-300/50 focus:border-sig"
-              />
+
+              <label className="block">
+                <span className="mb-1.5 flex justify-between">
+                  <span className="label">Acceptance Criteria</span>
+                  <span className="font-mono text-[11px] text-ink-3">{criteriaCount} checks</span>
+                </span>
+                <textarea value={criteria} onChange={(e) => setCriteria(e.target.value)} rows={4} placeholder="- Export respects the date filter&#10;- Unauthenticated requests return 401" className="field leading-6" />
+              </label>
+
+              <div>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="label">Diff or Agent Output</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {diff && (
+                      <>
+                        <span className="font-mono text-[11px] text-ink-3">
+                          {stats.files} files <span className="text-go">+{stats.add}</span> <span className="text-stop">-{stats.del}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDiff((p) => !p)}
+                          className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-paper-50 px-2.5 py-0.5 font-mono text-[10px] text-ink-2 hover:text-ink"
+                        >
+                          {previewDiff ? <Code2 className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                          {previewDiff ? "Edit" : "Highlight"}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick sample diff presets */}
+                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">Load sample:</span>
+                  {Object.entries(SAMPLE_DIFFS).map(([key, item]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => loadSample(key)}
+                      className="rounded-full border border-line-strong bg-paper-100/70 px-2.5 py-0.5 font-mono text-[10.5px] text-ink-2 transition-colors hover:border-forest hover:bg-paper-50 hover:text-ink"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                {previewDiff && diff ? (
+                  <DiffPreview diff={diff} />
+                ) : (
+                  <textarea
+                    value={diff}
+                    onChange={(e) => setDiff(e.target.value)}
+                    rows={14}
+                    spellCheck={false}
+                    placeholder="git diff main...agent/branch | pbcopy, then paste here"
+                    className="field bg-forest font-mono text-[12px] leading-5 text-paper-100 placeholder:text-paper-300/50 focus:border-sig"
+                  />
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 border-t border-line bg-paper-100/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[12px] text-ink-3">Sanitize real credentials before pasting diffs.</p>
+              <div className="flex items-center gap-2">
+                {diff && !review.streaming && (
+                  <button
+                    type="button"
+                    className="btn-quiet btn-sm"
+                    onClick={() => {
+                      setDiff("");
+                      setPreviewDiff(false);
+                      review.reset();
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+                {review.streaming ? (
+                  <button className="btn-ghost" onClick={review.stop}>
+                    <Square className="h-4 w-4" /> Stop
+                  </button>
+                ) : (
+                  <button className="btn-signal" disabled={!diff.trim()} onClick={run}>
+                    <ShieldCheck className="h-4 w-4" /> Run Review Gate
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-          <div className="flex flex-col gap-3 border-t border-line bg-paper-100/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[12px] text-ink-3">Sanitize real credentials before pasting diffs.</p>
-            {review.streaming ? (
-              <button className="btn-ghost" onClick={review.stop}>
-                <Square className="h-4 w-4" /> Stop
-              </button>
-            ) : (
-              <button className="btn-signal" disabled={!diff.trim()} onClick={run}>
-                <ShieldCheck className="h-4 w-4" /> Run Review Gate
-              </button>
-            )}
-          </div>
+
+          {sessionRuns.length > 0 && (
+            <div className="sheet overflow-hidden">
+              <div className="sheet-head">
+                <span className="label text-ink">Recent Audits (Session)</span>
+                <span className="font-mono text-[10.5px] text-ink-4">{sessionRuns.length} runs</span>
+              </div>
+              <div className="divide-y divide-line">
+                {sessionRuns.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => review.setOutput(r.output)}
+                    className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-paper-100/70"
+                  >
+                    <span className="truncate text-[13px] font-medium text-ink">{r.label}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          "rounded-full px-2.5 py-0.5 font-mono text-[9.5px] font-semibold",
+                          r.verdict === "PASS" ? "bg-go-tint text-go" : r.verdict === "FAIL" ? "bg-stop-tint text-stop" : "bg-caution-tint text-caution-deep",
+                        )}
+                      >
+                        {r.verdict}
+                      </span>
+                      <span className="font-mono text-[10.5px] text-ink-4">{r.at}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="sheet relative min-h-[580px] min-w-0 overflow-hidden">
@@ -203,7 +410,7 @@ export default function ReviewGate() {
                     </div>
                     <p className="title mt-5 text-[30px] text-ink">Awaiting a diff</p>
                     <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink-3">
-                      Receive a stamped verdict, criterion-by-criterion evidence, concrete security findings, and recommended test coverage.
+                      Load one of the sample diffs on the left or paste a real branch diff to receive a stamped verdict, criterion evidence, and security findings.
                     </p>
                   </div>
                 </div>
@@ -226,14 +433,19 @@ export default function ReviewGate() {
                       </motion.div>
                       <div className="min-w-0 flex-1 text-[13.5px] leading-6 text-ink-2">{review.output.split("\n")[1] || v.note}</div>
                     </div>
-                  ) : (
+                  ) : review.streaming ? (
                     <div className="flex items-center gap-3 font-mono text-[12.5px] text-ink-2">
                       <Spinner className="h-4 w-4 text-sig" /> Auditing against {criteriaCount || "default"} criteria…
                     </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-2xl border border-stop/30 bg-stop-tint px-4 py-2 text-stop">
+                      <ShieldX className="h-5 w-5" />
+                      <span className="font-serif text-[22px] font-medium leading-none">Audit Interrupted</span>
+                    </div>
                   )}
-                  {unit && verdict && !review.streaming && (
+                  {verdict && !review.streaming && (
                     <div className="mt-5 flex flex-wrap items-center gap-2">
-                      {verdict === "PASS" ? (
+                      {unit && (verdict === "PASS" ? (
                         <button className="btn-primary btn-sm" onClick={() => setUnitStatus("done")} disabled={unit.status === "done"}>
                           <GitMerge className="h-3.5 w-3.5" /> {unit.status === "done" ? "Verified" : `Mark ${unit.key} Verified`}
                         </button>
@@ -241,10 +453,17 @@ export default function ReviewGate() {
                         <button className="btn-ghost btn-sm" onClick={() => setUnitStatus("in_progress")}>
                           <RotateCcw className="h-3.5 w-3.5" /> Return {unit.key} to Agent
                         </button>
+                      ))}
+                      {verdict !== "PASS" && (
+                        <button className="btn-ghost btn-sm" onClick={copyRemediationPrompt}>
+                          <Copy className="h-3.5 w-3.5" /> Copy Remediation Brief
+                        </button>
                       )}
-                      <span className="chip">
-                        {unit.status === "done" ? <CircleCheck className="h-3 w-3 text-go" /> : <TriangleAlert className="h-3 w-3" />} {unit.key} · {STATUS[unit.status]?.label || unit.status}
-                      </span>
+                      {unit && (
+                        <span className="chip">
+                          {unit.status === "done" ? <CircleCheck className="h-3 w-3 text-go" /> : <TriangleAlert className="h-3 w-3" />} {unit.key} · {STATUS[unit.status]?.label || unit.status}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

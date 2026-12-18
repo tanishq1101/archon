@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Copy, Eye, PencilLine, ShieldCheck, Trash2, X } from "lucide-react";
+import { CheckCircle2, Copy, Eye, PencilLine, ShieldAlert, ShieldCheck, ShieldX, Terminal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { AGENTS, LANES, RISK, STATUS, STATUSES } from "@/lib/constants";
@@ -24,6 +24,7 @@ const EMPTY = {
   acceptance: [],
   verify: [],
   est_tokens: 60000,
+  actual_tokens: 0,
 };
 
 const lines = (arr) => (arr || []).join("\n");
@@ -42,12 +43,21 @@ function Select({ label, value, onChange, options }) {
   );
 }
 
+function dispatchSnippet(mode, prompt, key) {
+  const safe = prompt.replace(/"/g, '\\"').replace(/\n/g, " ");
+  if (mode === "claude") return `claude -p "${safe.slice(0, 260)}…"`;
+  if (mode === "codex") return `codex exec --approval-mode suggest "${safe.slice(0, 260)}…"`;
+  if (mode === "cursor") return `# Paste into Cursor Composer (⌘I) for ${key}\n${prompt}`;
+  return prompt;
+}
+
 export default function UnitDrawer({ open, unit, mission, units, onClose, onSaved, onDeleted }) {
   const navigate = useNavigate();
   const creating = !unit?.id;
   const [form, setForm] = useState(EMPTY);
   const [text, setText] = useState({ files: "", acceptance: "", verify: "" });
   const [editBrief, setEditBrief] = useState(false);
+  const [dispatchMode, setDispatchMode] = useState("prompt");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [confirm, setConfirm] = useState(false);
@@ -58,6 +68,7 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
     setForm(u);
     setText({ files: lines(u.files), acceptance: lines(u.acceptance), verify: lines(u.verify) });
     setEditBrief(creating);
+    setDispatchMode("prompt");
     setError(null);
   }, [open, unit, creating]);
 
@@ -87,6 +98,7 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
       acceptance: toList(text.acceptance),
       verify: toList(text.verify),
       est_tokens: Number(form.est_tokens) || 0,
+      actual_tokens: Number(form.actual_tokens) || 0,
     };
     try {
       if (creating) {
@@ -116,10 +128,18 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
     }
   };
 
+  const builtPrompt = mission
+    ? unitPrompt({ ...form, files: toList(text.files), acceptance: toList(text.acceptance), verify: toList(text.verify) }, mission)
+    : "";
+
   const copyPrompt = async () => {
-    await navigator.clipboard.writeText(unitPrompt({ ...form, files: toList(text.files), acceptance: toList(text.acceptance), verify: toList(text.verify) }, mission));
-    toast.success("Agent prompt copied", { description: "Paste directly into Claude Code, Codex, or Cursor." });
+    const content = dispatchMode === "prompt" ? builtPrompt : dispatchSnippet(dispatchMode, builtPrompt, form.key || "U1");
+    await navigator.clipboard.writeText(content);
+    toast.success("Agent dispatch copied", { description: "Paste directly into your coding agent terminal or IDE." });
   };
+
+  const verdict = unit?.review?.verdict;
+  const VerdictIcon = verdict === "PASS" ? CheckCircle2 : verdict === "FAIL" ? ShieldX : ShieldAlert;
 
   return (
     <AnimatePresence>
@@ -147,6 +167,25 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
             </div>
 
             <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+              {!creating && verdict && (
+                <div
+                  className={cn(
+                    "flex items-start gap-3 rounded-2xl border px-4 py-3 text-[13px]",
+                    verdict === "PASS"
+                      ? "border-go/30 bg-go-tint text-go"
+                      : verdict === "FAIL"
+                        ? "border-stop/30 bg-stop-tint text-stop"
+                        : "border-caution/40 bg-caution-tint text-caution-deep",
+                  )}
+                >
+                  <VerdictIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <div className="font-mono text-[11px] font-semibold uppercase tracking-wider">Review Gate: {verdict}</div>
+                    {unit.review.summary && <p className="mt-0.5 text-ink-2">{unit.review.summary}</p>}
+                  </div>
+                </div>
+              )}
+
               <input value={form.title} onChange={(e) => set("title")(e.target.value)} placeholder="Imperative title, e.g. Implement CSV export endpoint" className="title w-full border-b border-line bg-transparent pb-2 text-[28px] text-ink placeholder:text-ink-4 focus:border-sig focus:outline-none" />
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -159,6 +198,12 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
                   <span className="label mb-1.5 block">Est. Tokens</span>
                   <input type="number" min={0} step={5000} value={form.est_tokens} onChange={(e) => set("est_tokens")(e.target.value)} className="field py-2 font-mono" />
                 </label>
+                {!creating && (
+                  <label className="block">
+                    <span className="label mb-1.5 block">Actual Tokens</span>
+                    <input type="number" min={0} step={5000} value={form.actual_tokens || 0} onChange={(e) => set("actual_tokens")(e.target.value)} className="field py-2 font-mono" />
+                  </label>
+                )}
               </div>
 
               <div>
@@ -181,6 +226,39 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
                   {!others.length && <span className="text-xs text-ink-3">No other units yet.</span>}
                 </div>
               </div>
+
+              {!creating && (
+                <div className="overflow-hidden rounded-2xl border border-line bg-forest text-paper-50">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+                    <span className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider text-sig-light">
+                      <Terminal className="h-3.5 w-3.5" /> Agent Dispatch
+                    </span>
+                    <div className="flex gap-1">
+                      {[
+                        ["prompt", "Brief"],
+                        ["claude", "Claude"],
+                        ["codex", "Codex"],
+                        ["cursor", "Cursor"],
+                      ].map(([m, lbl]) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setDispatchMode(m)}
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 font-mono text-[10px] transition-colors",
+                            dispatchMode === m ? "bg-sig text-white" : "bg-white/10 text-paper-200 hover:bg-white/20",
+                          )}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <pre className="max-h-28 overflow-auto p-3.5 font-mono text-[11.5px] leading-5 text-paper-200">
+                    {dispatchSnippet(dispatchMode, builtPrompt, form.key)}
+                  </pre>
+                </div>
+              )}
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
@@ -220,7 +298,7 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
                     <Trash2 className="h-4 w-4" />
                   </button>
                   <button onClick={copyPrompt} className="btn-ghost btn-sm">
-                    <Copy className="h-3.5 w-3.5" /> Copy Prompt
+                    <Copy className="h-3.5 w-3.5" /> Copy Dispatch
                   </button>
                   <button onClick={() => navigate(`/app/review?unit=${unit.id}&mission=${mission.id}`)} className="btn-ghost btn-sm">
                     <ShieldCheck className="h-3.5 w-3.5" /> Review Gate
