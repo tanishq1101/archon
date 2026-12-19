@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -24,7 +24,9 @@ import {
   X,
 } from "lucide-react";
 import { LogoMark } from "@/components/common/Logo";
+import { Spinner } from "@/components/common/States";
 import { useAuth } from "@/context/AuthContext";
+import { HEALTH_LABEL, useHealth } from "@/hooks/useHealth";
 import { api } from "@/lib/api";
 import { WORKFLOW_STEPS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -414,6 +416,8 @@ function CommandPalette({ open, onClose }) {
 
 export default function AppShell() {
   const location = useLocation();
+  const health = useHealth();
+  const healthBadge = HEALTH_LABEL[health.status] || HEALTH_LABEL.online;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -547,8 +551,9 @@ export default function AppShell() {
               <Command className="h-3.5 w-3.5 text-sig" />
               Blueprints
             </Link>
-            <span className="flex items-center gap-1.5 text-go">
-              <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Control Plane Ready
+            <span className="flex items-center gap-1.5 text-ink-2">
+              <span className={cn("h-1.5 w-1.5 rounded-full", healthBadge.dot)} />
+              {healthBadge.text}
             </span>
           </div>
         </div>
@@ -557,7 +562,17 @@ export default function AppShell() {
           key={location.pathname}
           className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-7 sm:px-6 lg:px-10 lg:py-9"
         >
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="grid min-h-[40vh] place-items-center">
+                <div className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
+                  <Spinner className="h-4 w-4 text-sig" /> Loading view
+                </div>
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </div>
 
         {/* Clean Console Footer Bar with Legal & Guide Links */}

@@ -16,7 +16,7 @@ from backend import graph
 from backend.activity import log_event, now_iso
 from backend.auth import get_current_user
 from backend.database import db
-from backend.routers.missions import get_owned, load_units, recompute_waves, serialize_unit, unit_meta
+from backend.routers.missions import get_owned, load_units, recompute_waves, serialize_unit, stamp_status, unit_meta
 
 router = APIRouter(prefix="/units", tags=["Work units"])
 
@@ -155,6 +155,7 @@ async def update_unit(unit_id: str, data: UnitUpdate, current_user=Depends(get_c
         patch["description"] = data.brief
     if data.status is not None:
         patch["status"] = data.status
+        stamp_status(meta, unit.get("status"), data.status)
     if data.risk is not None:
         patch["priority"] = data.risk
     if data.complexity is not None:

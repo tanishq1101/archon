@@ -165,7 +165,7 @@ def test_wave_dispatch_collisions_and_seed_demo(client):
 def test_duplicate_mission_vault_export_and_stats_attention(client):
     m = make_mission(client, title="Billing Sync")
     u1 = client.post("/api/units", json={"mission_id": m["id"], "title": "Schema"}, headers=USER_A).json()
-    u2 = client.post("/api/units", json={"mission_id": m["id"], "title": "Webhook", "depends_on": [u1["key"]]}, headers=USER_A).json()
+    client.post("/api/units", json={"mission_id": m["id"], "title": "Webhook", "depends_on": [u1["key"]]}, headers=USER_A).json()
 
     # Duplicate mission clones units and resets status/review
     dup = client.post(f"/api/missions/{m['id']}/duplicate", headers=USER_A)

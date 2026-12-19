@@ -20,7 +20,21 @@ intent ──► spec ──► work graph ──► agents ──► review gat
 | **Work graph** | A DAG of agent-sized units. Each unit has a brief, files in scope, acceptance checks, verify commands, a suggested agent, a risk level and a token estimate. Units are grouped into parallel waves and the critical path is highlighted. |
 | **Dispatch** | Copy a unit's agent prompt, or export the whole mission as a markdown handoff that any agent can follow wave by wave. |
 | **Review gate** | Paste a diff or agent output. The gate checks it against the unit's acceptance criteria and flags secrets, injection, debug output, missing tests and swallowed errors, then returns `PASS`, `NEEDS CHANGES` or `FAIL`. |
+| **Autonomy policy** | Each mission's autonomy level decides what a verdict does to the unit (see below). |
 | **Context vault** | ADRs, conventions, API contracts and runbooks. Retrieval grounds specs and answers with citations, and the vault compiles an `AGENTS.md` for your repo. |
+
+### Autonomy policy
+
+Every Review Gate verdict on a unit is run through `backend/policy.py`:
+
+| Autonomy | On `PASS` | On `FAIL` / `NEEDS CHANGES` |
+| --- | --- | --- |
+| Supervised | Unit moves to **In Review**; an engineer approves the merge. | Back to **Active** with the findings. |
+| Assisted | Low/medium risk merges (**Verified**); high/critical waits in **In Review**. | Back to **Active**. |
+| Autonomous | Merges, except critical-risk or critical-path units, which wait in **In Review**. | Back to **Active**. |
+
+The decision and its reason are stored on the unit (`review.policy`) and shown in the Review Gate and the
+unit drawer. Units also record `started_at` and `completed_at`, so the drawer shows real cycle time.
 
 ---
 
@@ -28,15 +42,15 @@ intent ──► spec ──► work graph ──► agents ──► review gat
 
 - **Frontend:** Vite 7, React 19, React Router 7, Tailwind CSS 3, Framer Motion, three.js with
   `@react-three/fiber` / `drei` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`). Type is
-  Archivo (variable width) and IBM Plex Mono, self-hosted through Fontsource.
+  Newsreader (display), Plus Jakarta Sans (UI) and JetBrains Mono, loaded from Google Fonts in `index.html`.
 - **Backend:** FastAPI, Supabase (Postgres), Clerk JWT verification (RS256 via JWKS), OpenRouter for model
   calls with fallback models, slowapi rate limiting, structlog.
 
 The 3D scene (an isometric model of a work graph executing, with a review gate at the end) is lazy
 loaded on the landing page only. The console and sign-in pages never download three.js.
 
-Visual language: a light "dispatch board". Warm paper, ink hairlines, one signal orange for anything
-live or on the critical path, and units drawn as flight strips with a status bar on the left edge.
+Visual language: warm alabaster surfaces, a deep forest rail, and one brushed-bronze signal colour for
+anything live or on the critical path. Units are drawn as strips with a status bar on the left edge.
 
 ---
 
@@ -133,6 +147,7 @@ All routes need `Authorization: Bearer <Clerk session token>`. Interactive docs 
 | `POST` | `/api/ai/context-file` | SSE. Compiles `AGENTS.md`. |
 | `POST` | `/api/ai/refine` | SSE. Tightens a rough intent. |
 | `GET` | `/api/stats` | Command center numbers and activity. |
+| `GET` | `/api/health` | Liveness plus a cached storage probe. `503` with `status: DEGRADED` when the database is unreachable. |
 
 ---
 
@@ -156,6 +171,7 @@ backend/
   config.py            env parsing and dev fallbacks
   database.py          Supabase and in-memory tables behind one async API
   graph.py             cycle breaking, waves, critical path
+  policy.py            autonomy rules applied to review verdicts
   retrieval.py         BM25-style ranking for the vault
   ai_engine.py         OpenRouter streaming with fallback, plus the mock provider
   prompts.py           spec, decompose, review, ask and AGENTS.md prompts

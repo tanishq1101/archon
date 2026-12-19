@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { useStream } from "@/hooks/useStream";
 import { useResource } from "@/hooks/useResource";
@@ -29,6 +30,7 @@ import { unitPrompt } from "@/lib/graph";
 import { AUTONOMY, STATUS } from "@/lib/constants";
 import { download, formatTokens, slug } from "@/lib/format";
 import Markdown from "@/components/common/Markdown";
+import SegmentedTabs from "@/components/common/SegmentedTabs";
 import Confirm from "@/components/common/Confirm";
 import { AgentTag, PhaseBadge } from "@/components/common/Badges";
 import { Meter } from "@/components/common/Numbers";
@@ -73,6 +75,7 @@ function MissionSettingsModal({ open, mission, onClose, onSaved }) {
     stackText: "",
   });
   const [saving, setSaving] = useState(false);
+  useModal(open, onClose);
 
   useEffect(() => {
     if (!open || !mission) return;
@@ -189,6 +192,7 @@ function PublishBlueprintModal({ open, mission, units, onClose }) {
   const [category, setCategory] = useState("Distributed Systems");
   const [summary, setSummary] = useState("");
   const [publishing, setPublishing] = useState(false);
+  useModal(open, onClose);
 
   useEffect(() => {
     if (open && mission) {
@@ -282,6 +286,7 @@ function PublishBlueprintModal({ open, mission, units, onClose }) {
 }
 
 function WaveHandoffModal({ result, missionTitle, onClose }) {
+  useModal(Boolean(result), onClose);
   return (
     <AnimatePresence>
       {result && (
@@ -633,7 +638,15 @@ export default function MissionDetail() {
   const saveTitle = async (title) => {
     setEditingTitle(false);
     if (!title.trim() || title === mission.title) return;
-    await api.put(`/missions/${id}`, { title });
+    const previous = mission.title;
+    setData((d) => ({ ...d, mission: { ...d.mission, title } }));
+    try {
+      await api.put(`/missions/${id}`, { title });
+      toast.success("Mission renamed");
+    } catch (err) {
+      setData((d) => ({ ...d, mission: { ...d.mission, title: previous } }));
+      toast.error(errorMessage(err));
+    }
     reload();
   };
 
@@ -671,9 +684,13 @@ export default function MissionDetail() {
   };
 
   const remove = async () => {
-    await api.delete(`/missions/${id}`);
-    toast.success("Mission deleted");
-    navigate("/app/missions");
+    try {
+      await api.delete(`/missions/${id}`);
+      toast.success("Mission deleted");
+      navigate("/app/missions");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
   };
 
   if (loading && !data) {
@@ -713,7 +730,10 @@ export default function MissionDetail() {
               autoFocus
               defaultValue={mission.title}
               onBlur={(e) => saveTitle(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") setEditingTitle(false);
+              }}
               className="title w-full min-w-0 border-b-2 border-sig bg-transparent text-[36px] text-ink focus:outline-none md:text-[44px]"
             />
           ) : (
@@ -762,26 +782,12 @@ export default function MissionDetail() {
       </div>
 
       <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="inline-flex rounded-full border border-line-strong bg-paper-50 p-1 shadow-sm" role="tablist">
-          {tabs.map(([k, label, Icon]) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setTab(k)}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium transition-all md:flex-none",
-                tab === k ? "bg-forest text-paper-50 shadow-sm" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              <Icon className={cn("h-3.5 w-3.5", tab === k && "text-sig-light")} />
-              <span>{label}</span>
-              {k !== "spec" && units.length > 0 && (
-                <span className={cn("font-mono text-[10.5px]", tab === k ? "text-sig-light" : "text-ink-4")}>{units.length}</span>
-              )}
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs
+          ariaLabel="Mission views"
+          value={tab}
+          onChange={setTab}
+          items={tabs.map(([id, label, icon]) => ({ id, label, icon, count: id === "spec" ? null : units.length }))}
+        />
         <Stepper phase={mission.phase} />
       </div>
 

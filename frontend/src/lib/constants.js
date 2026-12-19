@@ -37,9 +37,9 @@ export const PHASES = {
 };
 
 export const AUTONOMY = [
-  { id: "supervised", label: "Supervised", hint: "Agents open draft changes; an engineer approves every merge." },
-  { id: "assisted", label: "Assisted", hint: "Low-risk units merge after passing checks; high-risk units wait for sign-off." },
-  { id: "autonomous", label: "Autonomous", hint: "Units merge automatically on PASS; humans review critical-path changes." },
+  { id: "supervised", label: "Supervised", hint: "A Review Gate PASS moves the unit to In Review; an engineer approves every merge." },
+  { id: "assisted", label: "Assisted", hint: "Low and medium-risk units merge on PASS; high and critical-risk units wait for sign-off." },
+  { id: "autonomous", label: "Autonomous", hint: "Units merge on PASS; critical-risk and critical-path units still wait for a human." },
 ];
 
 export const STACK_SUGGESTIONS = [

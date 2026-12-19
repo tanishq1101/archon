@@ -9,6 +9,7 @@ import {
   FileDiff,
   GitMerge,
   RotateCcw,
+  Scale,
   ShieldAlert,
   ShieldCheck,
   ShieldX,
@@ -243,6 +244,19 @@ function DiffPreview({ diff }) {
   );
 }
 
+const POLICY_TOAST = {
+  merged: { kind: "success", title: (k) => `${k} merged by policy` },
+  awaiting_signoff: { kind: "message", title: (k) => `${k} is waiting for your sign-off` },
+  returned: { kind: "warning", title: (k) => `${k} returned to its agent` },
+};
+
+const POLICY_STYLE = {
+  merged: "bg-go-tint/70 text-go",
+  awaiting_signoff: "bg-caution-tint/70 text-caution-deep",
+  returned: "bg-stop-tint/70 text-stop",
+  unchanged: "bg-paper-100/70 text-ink-3",
+};
+
 export default function ReviewGate() {
   const [params] = useSearchParams();
   const review = useStream();
@@ -254,6 +268,7 @@ export default function ReviewGate() {
   const [diff, setDiff] = useState("");
   const [previewDiff, setPreviewDiff] = useState(false);
   const [sessionRuns, setSessionRuns] = useState([]);
+  const [policyNote, setPolicyNote] = useState(null);
   const syncedUnitIdRef = useRef("");
 
   const unit = units.find((u) => u.id === unitId);
@@ -268,7 +283,8 @@ export default function ReviewGate() {
   }, [unit, unitId]);
 
   const stats = useMemo(() => diffStats(diff), [diff]);
-  const body = review.output.split("\n").slice(1).join("\n").trim();
+  // Line 1 is the verdict and line 2 the summary, both shown in the stamp row.
+  const body = review.output.split("\n").slice(2).join("\n").trim();
   const verdict = parseVerdict(review.output);
   const v = verdict && VERDICTS[verdict];
 
@@ -297,7 +313,18 @@ export default function ReviewGate() {
         ...prev.slice(0, 5),
       ]);
     }
-    if (unitId) reloadUnits();
+    setPolicyNote(null);
+    if (unitId) {
+      // The server applies the mission's autonomy policy once the verdict is
+      // saved; read the unit back to show what happened to it.
+      const fresh = await reloadUnits();
+      const policy = fresh?.find((u) => u.id === unitId)?.review?.policy;
+      if (out && policy) {
+        setPolicyNote(policy);
+        const msg = POLICY_TOAST[policy.action];
+        if (msg) toast[msg.kind](msg.title(unit?.key || "Unit"), { description: policy.reason });
+      }
+    }
   };
 
   const copyRemediationPrompt = () => {
@@ -604,6 +631,26 @@ export default function ReviewGate() {
                     </div>
                   )}
                 </div>
+                <AnimatePresence>
+                  {policyNote && verdict && !review.streaming && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden border-b border-line"
+                    >
+                      <div className={cn("flex items-start gap-3 px-6 py-3.5 text-[13px] leading-5", POLICY_STYLE[policyNote.action] || POLICY_STYLE.unchanged)}>
+                        <Scale className="mt-0.5 h-4 w-4 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-mono text-[10.5px] uppercase tracking-[0.14em]">
+                            {policyNote.autonomy} policy · {STATUS[policyNote.from]?.label || policyNote.from} → {STATUS[policyNote.status]?.label || policyNote.status}
+                          </div>
+                          <div className="mt-0.5 text-ink-2">{policyNote.reason}</div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
                 <div className="px-6 py-5 md:px-8">
                   <ErrorNote>{review.error}</ErrorNote>
                   <Markdown streaming={review.streaming}>{verdict ? body : review.output}</Markdown>

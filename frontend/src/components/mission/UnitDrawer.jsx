@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Copy, Eye, PencilLine, ShieldAlert, ShieldCheck, ShieldX, Terminal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { AGENTS, LANES, RISK, STATUS, STATUSES } from "@/lib/constants";
 import { unitPrompt } from "@/lib/graph";
@@ -10,6 +11,7 @@ import Markdown from "@/components/common/Markdown";
 import Confirm from "@/components/common/Confirm";
 import { ErrorNote, Spinner } from "@/components/common/States";
 import { cn } from "@/lib/utils";
+import { duration, timeAgo } from "@/lib/format";
 
 const EMPTY = {
   title: "",
@@ -77,11 +79,7 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
     setError(null);
   }, [open, unit, creating]);
 
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && open && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useModal(open, onClose);
 
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const others = units.filter((u) => u.key !== form.key);
@@ -187,7 +185,21 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
                   <div>
                     <div className="font-mono text-[11px] font-semibold uppercase tracking-wider">Review Gate: {verdict}</div>
                     {unit.review.summary && <p className="mt-0.5 text-ink-2">{unit.review.summary}</p>}
+                    {unit.review.policy?.reason && (
+                      <p className="mt-1 font-mono text-[10.5px] text-ink-3">{unit.review.policy.reason}</p>
+                    )}
                   </div>
+                </div>
+              )}
+
+              {!creating && unit?.started_at && (
+                <div className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] text-ink-3">
+                  <span>Started {timeAgo(unit.started_at)}</span>
+                  {unit.completed_at ? (
+                    <span className="text-go">Cycle time {duration(unit.started_at, unit.completed_at)}</span>
+                  ) : (
+                    <span>Open for {duration(unit.started_at, new Date().toISOString())}</span>
+                  )}
                 </div>
               )}
 

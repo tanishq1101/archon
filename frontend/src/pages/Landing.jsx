@@ -24,6 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useModal } from "@/hooks/useModal";
 import MarketingNav from "@/components/layout/MarketingNav";
 import Footer from "@/components/layout/Footer";
 import HeroScrollShowcase from "@/components/landing/HeroScrollShowcase";
@@ -637,10 +638,10 @@ function EditorialGallerySection() {
   );
   const visible = expanded ? filtered : filtered.slice(0, 8);
 
+  useModal(lightboxIdx !== null, () => setLightboxIdx(null));
   useEffect(() => {
     if (lightboxIdx === null) return undefined;
     const onKey = (e) => {
-      if (e.key === "Escape") setLightboxIdx(null);
       if (e.key === "ArrowRight") setLightboxIdx((i) => (i + 1) % filtered.length);
       if (e.key === "ArrowLeft") setLightboxIdx((i) => (i - 1 + filtered.length) % filtered.length);
     };
