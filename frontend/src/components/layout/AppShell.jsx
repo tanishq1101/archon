@@ -2,31 +2,36 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowRight,
+  ArrowUpRight,
   BookOpenCheck,
   Command,
   Compass,
+  HelpCircle,
   Layers,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   MessageSquareHeart,
   Plus,
   Rocket,
+  Scale,
   Search,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
 import { LogoMark } from "@/components/common/Logo";
-import VideoShowcase from "@/components/common/VideoShowcase";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
-import { SHOWCASE_VIDEOS } from "@/lib/constants";
+import { WORKFLOW_STEPS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const NAV_GROUPS = [
   {
-    label: "Workspace",
+    label: "Control Plane",
     items: [
       { to: "/app", label: "Command Center", icon: LayoutDashboard, end: true },
       { to: "/app/missions", label: "Missions", icon: Rocket },
@@ -35,7 +40,7 @@ const NAV_GROUPS = [
     ],
   },
   {
-    label: "Community",
+    label: "Collective",
     items: [
       { to: "/app/community", label: "Community Hub", icon: MessageSquareHeart, badge: "Live" },
       { to: "/app/blueprints", label: "Blueprints Library", icon: Layers },
@@ -52,7 +57,7 @@ function RailLogo() {
       <LogoMark className="h-8 w-8 transition-transform duration-300 group-hover:scale-[1.04]" live dark />
       <div>
         <div className="font-serif text-[22px] font-medium leading-none tracking-[-0.02em] text-paper-50">Archon</div>
-        <div className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-sig-light/85">Agent Platform</div>
+        <div className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-sig-light/85">Control Plane</div>
       </div>
     </Link>
   );
@@ -95,9 +100,7 @@ function NavItems({ onNavigate }) {
                       <span
                         className={cn(
                           "rounded-full px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-wider",
-                          isActive
-                            ? "bg-sig-tint text-sig-deep"
-                            : "bg-white/10 text-sig-light",
+                          isActive ? "bg-sig-tint text-sig-deep" : "bg-white/10 text-sig-light",
                         )}
                       >
                         {item.badge}
@@ -114,35 +117,27 @@ function NavItems({ onNavigate }) {
   );
 }
 
-function SidebarShowcase() {
+function SidebarWorkflowCard({ onOpenGuide }) {
   return (
-    <div className="px-3.5 pt-4">
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-forest-mid/80 p-2">
-        <VideoShowcase
-          src={SHOWCASE_VIDEOS.sidebar.src}
-          poster={SHOWCASE_VIDEOS.sidebar.poster}
-          eyebrow="Platform Reel"
-          title="Console Overview"
-          compact
-          className="rounded-xl shadow-none"
-        />
-        <Link
-          to="/app/guilds"
-          className="mt-2 flex items-center justify-between rounded-xl px-2 py-1.5 transition-colors hover:bg-white/[0.05]"
+    <div className="px-3.5 pt-5">
+      <div className="rounded-2xl border border-white/10 bg-forest-mid/85 p-3.5">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-sig-light">
+            5-Step Workflow
+          </span>
+          <Sparkles className="h-3.5 w-3.5 text-sig-light" />
+        </div>
+        <p className="mt-1.5 text-[12px] leading-5 text-paper-200/80">
+          Vault → Spec Charter → Parallel DAG → Agent Dispatch → Review Gate.
+        </p>
+        <button
+          type="button"
+          onClick={onOpenGuide}
+          className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 font-mono text-[10.5px] uppercase tracking-wider text-paper-50 transition-colors hover:border-sig-light hover:bg-white/10"
         >
-          <div className="flex -space-x-1.5">
-            {["EV", "MO", "AP", "KT"].map((init, i) => (
-              <span
-                key={init}
-                className="grid h-6 w-6 place-items-center rounded-full border border-forest bg-forest-soft font-mono text-[9px] font-semibold text-sig-light"
-                style={{ zIndex: 4 - i }}
-              >
-                {init}
-              </span>
-            ))}
-          </div>
-          <span className="font-mono text-[10px] text-paper-200/75">6.4k engineers</span>
-        </Link>
+          <span>How To Use Guide</span>
+          <ArrowRight className="h-3 w-3 text-sig-light" />
+        </button>
       </div>
     </div>
   );
@@ -157,7 +152,7 @@ function UserCard() {
         <div className="mb-2 flex items-center justify-between rounded-lg bg-sig/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-sig-light">
           <span>Demo Workspace</span>
           <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Local
+            <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Local Ready
           </span>
         </div>
       )}
@@ -177,7 +172,7 @@ function UserCard() {
           onClick={signOut}
           className="grid h-8 w-8 place-items-center rounded-lg text-paper-300/70 transition-colors hover:bg-white/10 hover:text-paper-50"
           aria-label="Sign out"
-          title="Sign out"
+          title="Exit to Landing"
         >
           <LogOut className="h-4 w-4" />
         </button>
@@ -186,13 +181,102 @@ function UserCard() {
   );
 }
 
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
+function WorkflowGuideModal({ open, onClose }) {
+  const navigate = useNavigate();
+
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return <span className="num">{now.toISOString().slice(11, 19)} UTC</span>;
+    if (!open) return undefined;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 grid place-items-center bg-forest-deep/65 p-4 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.98 }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-paper-50 shadow-panel"
+            role="dialog"
+            aria-label="How to use Archon step-by-step guide"
+          >
+            <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">
+                  Operator Playbook · 5 Verifiable Steps
+                </div>
+                <h2 className="font-serif text-2xl">How to Design, Dispatch &amp; Verify a Mission</h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close guide"
+                className="grid h-8 w-8 place-items-center rounded-full text-paper-200 hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-6">
+              {WORKFLOW_STEPS.map((s) => (
+                <div
+                  key={s.step}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-paper-100/55 p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="flex items-start gap-3.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-forest font-mono text-xs font-semibold text-sig-light">
+                      {s.step}
+                    </span>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-serif text-xl text-ink">{s.title}</h3>
+                        <span className="chip text-[10px]">{s.deliverable}</span>
+                      </div>
+                      <p className="mt-1 text-[13px] leading-5 text-ink-2">{s.summary}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigate(s.to);
+                      onClose();
+                    }}
+                    className="btn-ghost btn-sm shrink-0"
+                  >
+                    {s.where} <ArrowUpRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-paper-100/70 px-6 py-4">
+              <span className="font-mono text-[11px] text-ink-3">Tip: Press ⌘K / Ctrl+K anytime to jump to any mission or vault record.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigate("/app/missions/new");
+                  onClose();
+                }}
+                className="btn-signal btn-sm"
+              >
+                <Plus className="h-3.5 w-3.5" /> Start a New Mission
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 }
 
 function CommandPalette({ open, onClose }) {
@@ -202,7 +286,7 @@ function CommandPalette({ open, onClose }) {
   const [liveItems, setLiveItems] = useState([]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     setQ("");
     setActive(0);
     let alive = true;
@@ -238,8 +322,10 @@ function CommandPalette({ open, onClose }) {
   const items = useMemo(
     () => [
       { label: "New Mission", hint: "Compile a spec from intent", to: "/app/missions/new", icon: Plus },
-      ...ALL_NAV.map((n) => ({ label: n.label, hint: "Navigate", to: n.to, icon: n.icon })),
-      { label: "3D Platform Walkthrough", hint: "Landing showcase", to: "/", icon: Compass },
+      ...ALL_NAV.map((n) => ({ label: n.label, hint: "Console", to: n.to, icon: n.icon })),
+      { label: "Landing & Fullscreen Walkthrough", hint: "Public showcase", to: "/", icon: Compass },
+      { label: "Privacy Policy", hint: "Legal & BYOK governance", to: "/privacy", icon: Lock },
+      { label: "Terms & Conditions", hint: "Operational terms", to: "/terms", icon: Scale },
       ...liveItems,
     ],
     [liveItems],
@@ -330,6 +416,7 @@ export default function AppShell() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -351,7 +438,7 @@ export default function AppShell() {
     ALL_NAV.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)))?.label || "Console";
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="flex min-h-screen flex-col bg-paper">
       {/* Desktop Institutional Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[268px] flex-col border-r border-white/10 bg-forest lg:flex">
         <div className="px-5 pb-4 pt-5">
@@ -373,7 +460,7 @@ export default function AppShell() {
 
         <div className="flex-1 overflow-y-auto pb-4">
           <NavItems />
-          <SidebarShowcase />
+          <SidebarWorkflowCard onOpenGuide={() => setGuideOpen(true)} />
         </div>
 
         <UserCard />
@@ -383,6 +470,14 @@ export default function AppShell() {
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-forest px-4 py-3 lg:hidden">
         <RailLogo />
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="grid h-9 w-9 place-items-center rounded-full text-paper-100 hover:bg-white/10"
+            aria-label="Open workflow guide"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
           <Link to="/app/missions/new" className="grid h-9 w-9 place-items-center rounded-full bg-sig text-white" aria-label="New mission">
             <Plus className="h-4 w-4" />
           </Link>
@@ -418,7 +513,12 @@ export default function AppShell() {
               </div>
               <div className="flex-1 overflow-y-auto pb-4">
                 <NavItems onNavigate={() => setMobileOpen(false)} />
-                <SidebarShowcase />
+                <SidebarWorkflowCard
+                  onOpenGuide={() => {
+                    setMobileOpen(false);
+                    setGuideOpen(true);
+                  }}
+                />
               </div>
               <UserCard />
             </motion.aside>
@@ -427,34 +527,57 @@ export default function AppShell() {
       </AnimatePresence>
 
       {/* Main Content Area */}
-      <main className="relative lg:pl-[268px]">
-        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-line bg-paper/85 px-10 backdrop-blur-md lg:flex">
+      <main className="relative flex flex-1 flex-col lg:pl-[268px]">
+        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-line bg-paper/90 px-10 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
-            <span>Archon Console</span>
+            <Link to="/" className="hover:text-ink">Archon</Link>
             <span className="text-ink-4">/</span>
             <span className="text-ink">{section}</span>
           </div>
           <div className="flex items-center gap-5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
-            <Link to="/app/community" className="flex items-center gap-1.5 text-ink-2 transition-colors hover:text-sig-deep">
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="flex items-center gap-1.5 text-ink-2 transition-colors hover:text-sig-deep"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-sig" />
+              5-Step Guide
+            </button>
+            <Link to="/app/blueprints" className="flex items-center gap-1.5 text-ink-2 transition-colors hover:text-sig-deep">
               <Command className="h-3.5 w-3.5 text-sig" />
-              Community Hub
+              Blueprints
             </Link>
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Engine Ready
+            <span className="flex items-center gap-1.5 text-go">
+              <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Control Plane Ready
             </span>
-            <Clock />
           </div>
         </div>
 
         <div
           key={location.pathname}
-          className="mx-auto max-w-[1320px] px-4 py-7 sm:px-6 lg:px-10 lg:py-9"
+          className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-7 sm:px-6 lg:px-10 lg:py-9"
         >
           <Outlet />
         </div>
+
+        {/* Clean Console Footer Bar with Legal & Guide Links */}
+        <footer className="border-t border-line bg-paper-100/55 px-4 py-4 sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-[1320px] flex-col justify-between gap-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-3 sm:flex-row sm:items-center">
+            <span>Archon Engineering Control Plane · Zero Training on Private Diffs</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <button type="button" onClick={() => setGuideOpen(true)} className="hover:text-sig-deep">
+                How It Works
+              </button>
+              <Link to="/" className="hover:text-sig-deep">Landing</Link>
+              <Link to="/privacy" className="hover:text-sig-deep">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-sig-deep">Terms &amp; Conditions</Link>
+            </div>
+          </div>
+        </footer>
       </main>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <WorkflowGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

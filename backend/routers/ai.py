@@ -130,8 +130,14 @@ async def compile_spec(request: Request, data: SpecIn, current_user=Depends(get_
         await db.missions.update({"id": data.mission_id, "user_id": uid}, patch)
         await log_event(uid, "mission.specced", patch.get("title") or mission.get("title", ""))
 
-    mock = {"intent": m["intent"], "stack": m["stack"], "autonomy": m["autonomy"],
-            "title": m["title"] if m["title"] != "Untitled mission" else ""}
+    mock = {
+        "intent": m["intent"],
+        "stack": m["stack"],
+        "constraints": m["constraints"],
+        "autonomy": m["autonomy"],
+        "title": m["title"] if m["title"] != "Untitled mission" else "",
+        "vault_docs": [d for _, d in grounding],
+    }
     return sse_response(tee(ai_engine.stream("spec", messages, mock), save))
 
 
@@ -185,7 +191,11 @@ async def decompose(request: Request, data: DecomposeIn, current_user=Depends(ge
                                     f"Autonomy: {m['autonomy']}\nReturn the JSON object only."},
     ]
     try:
-        content = await ai_engine.complete("decompose", messages, {"title": m["title"], "stack": m["stack"]})
+        content = await ai_engine.complete(
+            "decompose",
+            messages,
+            {"title": m["title"], "intent": m["intent"], "spec": m["spec"], "stack": m["stack"]},
+        )
     except ai_engine.AIError as err:
         raise HTTPException(status_code=502, detail=str(err))
     raw_units = ai_engine.parse_units(content)
@@ -283,7 +293,7 @@ async def ask_vault(request: Request, data: AskIn, current_user=Depends(get_curr
 
     async def gen():
         yield "data: " + json.dumps({"sources": sources, "searched": len(docs)}) + "\n\n"
-        async for line in ai_engine.stream("ask", messages, {"docs": [d for _, d in ranked]}):
+        async for line in ai_engine.stream("ask", messages, {"docs": [d for _, d in ranked], "question": data.question}):
             yield line
 
     return sse_response(gen())

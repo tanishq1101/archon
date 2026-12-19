@@ -43,11 +43,16 @@ function Select({ label, value, onChange, options }) {
   );
 }
 
-function dispatchSnippet(mode, prompt, key) {
-  const safe = prompt.replace(/"/g, '\\"').replace(/\n/g, " ");
-  if (mode === "claude") return `claude -p "${safe.slice(0, 260)}…"`;
-  if (mode === "codex") return `codex exec --approval-mode suggest "${safe.slice(0, 260)}…"`;
-  if (mode === "cursor") return `# Paste into Cursor Composer (⌘I) for ${key}\n${prompt}`;
+function dispatchCommand(mode, prompt, key = "U1") {
+  if (mode === "claude") {
+    return `cat << 'ARCHON_${key}' | claude -p -\n${prompt}\nARCHON_${key}`;
+  }
+  if (mode === "codex") {
+    return `codex exec --approval-mode suggest "$(cat << 'ARCHON_${key}'\n${prompt}\nARCHON_${key}\n)"`;
+  }
+  if (mode === "cursor") {
+    return `# Paste into Cursor Composer (⌘I) for Unit ${key}\n\n${prompt}`;
+  }
   return prompt;
 }
 
@@ -133,9 +138,9 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
     : "";
 
   const copyPrompt = async () => {
-    const content = dispatchMode === "prompt" ? builtPrompt : dispatchSnippet(dispatchMode, builtPrompt, form.key || "U1");
+    const content = dispatchCommand(dispatchMode, builtPrompt, form.key || "U1");
     await navigator.clipboard.writeText(content);
-    toast.success("Agent dispatch copied", { description: "Paste directly into your coding agent terminal or IDE." });
+    toast.success("Full agent dispatch copied", { description: "Complete brief, file scope & verify commands ready to paste." });
   };
 
   const verdict = unit?.review?.verdict;
@@ -254,8 +259,8 @@ export default function UnitDrawer({ open, unit, mission, units, onClose, onSave
                       ))}
                     </div>
                   </div>
-                  <pre className="max-h-28 overflow-auto p-3.5 font-mono text-[11.5px] leading-5 text-paper-200">
-                    {dispatchSnippet(dispatchMode, builtPrompt, form.key)}
+                  <pre className="max-h-36 overflow-auto p-3.5 font-mono text-[11.5px] leading-5 text-paper-200">
+                    {dispatchCommand(dispatchMode, builtPrompt, form.key || "U1")}
                   </pre>
                 </div>
               )}

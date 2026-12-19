@@ -4,15 +4,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import Logo from "@/components/common/Logo";
 import { useAuth } from "@/context/AuthContext";
+import { DEMO_MODE } from "@/lib/env";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  ["How It Works", "/#hero-3d"],
-  ["Thesis", "/#thesis"],
-  ["Architecture", "/#architecture"],
-  ["Gallery", "/#gallery"],
+  ["Overview", "/#hero-3d"],
+  ["Walkthrough", "/#walkthrough-film"],
+  ["Use Cases", "/#use-cases"],
+  ["5-Step Guide", "/#how-to-create"],
+  ["Demo Samples", "/#demo-samples"],
   ["Collective", "/#collective"],
-  ["Governance", "/#governance"],
 ];
 
 export default function MarketingNav({ transparent = false }) {
@@ -25,9 +26,9 @@ export default function MarketingNav({ transparent = false }) {
       const hero = document.getElementById("hero-3d");
       if (hero) {
         const rect = hero.getBoundingClientRect();
-        setScrolled(rect.bottom <= 90);
+        setScrolled(rect.bottom <= 84);
       } else {
-        setScrolled(window.scrollY > 36);
+        setScrolled(window.scrollY > 32);
       }
     };
     onScroll();
@@ -36,51 +37,51 @@ export default function MarketingNav({ transparent = false }) {
   }, []);
 
   const isDarkHero = transparent && !scrolled && !open;
-  const cta = user ? { to: "/app", label: "Enter Console" } : { to: "/sign-in", label: "Enter Platform" };
+  const cta = user || DEMO_MODE ? { to: "/app", label: "Open Console" } : { to: "/sign-in", label: "Enter Platform" };
 
   return (
     <header
       className={cn(
         "fixed inset-x-0 top-0 z-40 transition-all duration-300",
         isDarkHero
-          ? "border-b border-white/10 bg-forest-deep/30 backdrop-blur-md"
-          : "border-b border-line bg-paper/92 shadow-sm backdrop-blur-xl",
+          ? "border-b border-white/10 bg-forest-deep/45 backdrop-blur-md"
+          : "border-b border-line bg-paper/95 shadow-sm backdrop-blur-xl",
       )}
     >
       <nav className="mx-auto flex h-16 max-w-[1380px] items-center justify-between px-5 md:h-[72px] md:px-10">
         <div className="flex items-center gap-8">
           <Logo live dark={isDarkHero} />
-          <div className="hidden items-center gap-7 lg:flex">
+          <div className="hidden items-center gap-6 xl:flex">
             {LINKS.map(([label, href]) => (
-              <a
+              <Link
                 key={href}
-                href={href}
+                to={href}
                 className={cn(
                   "text-[13.5px] font-medium transition-colors",
                   isDarkHero ? "text-paper-200/85 hover:text-white" : "text-ink-3 hover:text-ink",
                 )}
               >
                 {label}
-              </a>
+              </Link>
             ))}
           </div>
         </div>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
           <Link
-            to="/app/community"
+            to="/app/blueprints"
             className={cn(
-              "rounded-full px-4 py-2 text-[13px] font-medium transition-colors",
+              "rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors",
               isDarkHero ? "text-paper-100/90 hover:bg-white/10 hover:text-white" : "text-ink-2 hover:bg-paper-200/70 hover:text-ink",
             )}
           >
-            Community
+            Blueprints
           </Link>
-          {!user && (
+          {!user && !DEMO_MODE && (
             <Link
               to="/sign-in"
               className={cn(
-                "rounded-full px-4 py-2 text-[13px] font-medium transition-colors",
+                "rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors",
                 isDarkHero ? "text-paper-100/90 hover:bg-white/10 hover:text-white" : "text-ink-2 hover:bg-paper-200/70 hover:text-ink",
               )}
             >
@@ -124,25 +125,32 @@ export default function MarketingNav({ transparent = false }) {
           >
             <div className="flex flex-col">
               {LINKS.map(([label, href]) => (
-                <a
+                <Link
                   key={href}
-                  href={href}
+                  to={href}
                   onClick={() => setOpen(false)}
-                  className="border-b border-line py-3.5 font-serif text-xl text-ink"
+                  className="border-b border-line py-3 font-serif text-xl text-ink"
                 >
                   {label}
-                </a>
+                </Link>
               ))}
               <Link
-                to="/app/community"
+                to="/privacy"
                 onClick={() => setOpen(false)}
-                className="border-b border-line py-3.5 font-serif text-xl text-ink"
+                className="border-b border-line py-3 font-serif text-xl text-ink"
               >
-                Community Collective
+                Privacy Policy
+              </Link>
+              <Link
+                to="/terms"
+                onClick={() => setOpen(false)}
+                className="border-b border-line py-3 font-serif text-xl text-ink"
+              >
+                Terms &amp; Conditions
               </Link>
             </div>
             <div className="mt-5 flex gap-2.5">
-              {!user && (
+              {!user && !DEMO_MODE && (
                 <Link to="/sign-in" onClick={() => setOpen(false)} className="btn-ghost flex-1">
                   Sign in
                 </Link>

@@ -19,9 +19,9 @@ import {
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
-import VideoShowcase from "@/components/common/VideoShowcase";
+import Markdown from "@/components/common/Markdown";
 import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
-import { EDITORIAL_GALLERY, SHOWCASE_VIDEOS } from "@/lib/constants";
+import { EDITORIAL_GALLERY } from "@/lib/constants";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -575,7 +575,7 @@ export default function Community() {
                         className="overflow-hidden border-t border-line bg-paper-100/55"
                       >
                         <div className="space-y-6 p-6">
-                          <div className="whitespace-pre-line text-[14.5px] leading-7 text-ink-2">{post.body}</div>
+                          <Markdown>{post.body}</Markdown>
 
                           <div className="border-t border-line pt-5">
                             <div className="label mb-3">Discussion ({post.comments?.length || 0})</div>
@@ -624,14 +624,19 @@ export default function Community() {
 
         {/* Structured Right Sidebar */}
         <aside className="space-y-5">
-          <VideoShowcase
-            src={SHOWCASE_VIDEOS.community.src}
-            poster={SHOWCASE_VIDEOS.community.poster}
-            eyebrow="Community Reel"
-            title="Engineering Hub"
-            duration={SHOWCASE_VIDEOS.community.duration}
-            compact
-          />
+          <div className="sheet overflow-hidden">
+            <div className="relative h-36 overflow-hidden bg-forest-deep">
+              <img src="/images/archon-agent-dispatch.jpg" alt="Engineering Collective" loading="lazy" className="h-full w-full object-cover opacity-90" />
+              <div className="absolute inset-0 bg-gradient-to-t from-forest-deep via-forest-deep/30 to-transparent" />
+              <div className="absolute bottom-3 left-4 right-4">
+                <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-sig-light">Collective Standard</div>
+                <div className="font-serif text-lg text-paper-50">Share Reproducible Playbooks</div>
+              </div>
+            </div>
+            <div className="p-4 text-[12.5px] leading-5 text-ink-2">
+              Include your wave breakdown, file ownership rules, and Review Gate catches so fellow engineers can reproduce your results.
+            </div>
+          </div>
 
           <div className="sheet overflow-hidden">
             <div className="sheet-head">

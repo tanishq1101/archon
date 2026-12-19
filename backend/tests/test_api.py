@@ -210,3 +210,50 @@ def test_review_gate_accepts_plain_code_snippet(client):
     assert text.startswith("VERDICT: PASS")
     assert "code snippet" in text
 
+
+def test_domain_accurate_ai_and_multi_sample_seed(client):
+    # Refine on billing must not say billing is out of scope
+    refined = sse_text(
+        client.post(
+            "/api/ai/refine",
+            json={"intent": "Build CSV and PDF billing invoice exports with tenant RLS"},
+            headers=USER_A,
+        ).text
+    )
+    assert "Out of scope: billing" not in refined
+
+    # Spec & decompose adapt to SAML/SSO domain
+    sso_m = client.post(
+        "/api/missions",
+        json={"intent": "Add enterprise SAML 2.0 SSO and SCIM user provisioning", "stack": ["TypeScript", "Next.js"]},
+        headers=USER_A,
+    ).json()
+    sso_spec = sse_text(client.post("/api/ai/spec", json={"mission_id": sso_m["id"]}, headers=USER_A).text)
+    assert "SAML" in sso_spec
+    sso_plan = client.post("/api/ai/decompose", json={"mission_id": sso_m["id"]}, headers=USER_A).json()
+    assert any("sso" in " ".join(u["files"]).lower() or "saml" in u["title"].lower() for u in sso_plan["units"])
+
+    # Review gate recognizes short 3-char tokens like 401 and SQL safety criteria
+    passing_diff = (
+        "+++ b/src/routes/exports.py\n"
+        "+def export_csv(user):\n"
+        "+    if not user: raise HTTPException(status_code=401)\n"
+        "+    return db.fetch('SELECT id FROM invoices WHERE tenant_id = $1', [user.tenant_id])\n"
+        "+++ b/tests/test_exports.py\n"
+        "+def test_401(): assert True\n"
+    )
+    rev = sse_text(
+        client.post(
+            "/api/ai/review",
+            json={"diff": passing_diff, "criteria": "- Returns 401 when unauthenticated\n- No raw SQL concatenation"},
+            headers=USER_A,
+        ).text
+    )
+    assert rev.startswith("VERDICT: PASS")
+    assert "⚠️" not in rev
+
+    # Calling seed-demo again is idempotent (does not duplicate already-seeded sample missions)
+    again = client.post("/api/stats/seed-demo?preset=all", headers=USER_A).json()
+    assert again["missions_created"] == 0
+
+

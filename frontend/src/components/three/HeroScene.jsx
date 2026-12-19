@@ -571,27 +571,15 @@ function Scene({ reduced, paused, scrollRef, hoveredKey, onHover, onSelect }) {
 
   return (
     <>
-      <ambientLight intensity={1.55} color="#F2ECE0" />
-      <directionalLight
-        position={[-10, 18, 12]}
-        intensity={2.2}
-        color="#FFF6E5"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-16}
-        shadow-camera-right={16}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-        shadow-bias={-0.0005}
-      />
-      <pointLight position={[-8.4, 4.5, 1.8]} intensity={16} distance={20} color={BRONZE_LIGHT} />
-      <pointLight position={[0.2, 5.2, 2.2]} intensity={12} distance={18} color="#FFF3D6" />
-      <pointLight position={[8.6, 4.2, 1.2]} intensity={14} distance={18} color={EMERALD} />
+      <ambientLight intensity={1.7} color="#F2ECE0" />
+      <directionalLight position={[-10, 18, 12]} intensity={2.1} color="#FFF6E5" />
+      <pointLight position={[-8.4, 4.5, 1.8]} intensity={14} distance={20} color={BRONZE_LIGHT} />
+      <pointLight position={[8.6, 4.2, 1.2]} intensity={13} distance={18} color={EMERALD} />
 
-      {/* Subtle architectural floor shadow plane */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.01, 0]}>
-        <planeGeometry args={[90, 90]} />
-        <shadowMaterial opacity={0.32} />
+      {/* Lightweight architectural slate plinth without expensive real-time shadow maps */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
+        <planeGeometry args={[28, 12]} />
+        <meshBasicMaterial color="#0A1411" transparent opacity={0.45} />
       </mesh>
 
       {/* Main Architectural Dispatch Assembly */}
@@ -638,6 +626,7 @@ export default function HeroScene({
   const wrap = useRef();
   const scrollRef = useRef(scrollProgress);
   scrollRef.current = scrollProgress;
+  const visibleRef = useRef(true);
 
   const [visible, setVisible] = useState(true);
   const [fontsReady, setFontsReady] = useState(false);
@@ -647,17 +636,29 @@ export default function HeroScene({
   useEffect(() => {
     let alive = true;
     const load = document.fonts?.load ? document.fonts.load('600 36px "JetBrains Mono"') : Promise.resolve();
-    Promise.race([load, new Promise((r) => setTimeout(r, 1200))]).finally(() => alive && setFontsReady(true));
+    Promise.race([load, new Promise((r) => setTimeout(r, 700))]).finally(() => alive && setFontsReady(true));
 
+    let raf = 0;
     const onMove = (e) => {
-      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
+      if (!visibleRef.current || raf) return;
+      raf = requestAnimationFrame(() => {
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
+        raf = 0;
+      });
     };
     window.addEventListener("pointermove", onMove, { passive: true });
-    const io = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0 });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visibleRef.current = entry.isIntersecting;
+        setVisible(entry.isIntersecting);
+      },
+      { threshold: 0.02 },
+    );
     if (wrap.current) io.observe(wrap.current);
     return () => {
       alive = false;
+      if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
       io.disconnect();
     };
@@ -671,11 +672,10 @@ export default function HeroScene({
         <WebGLErrorBoundary fallback={<CoreFallback chapter={chapter} />}>
           <Canvas
             orthographic
-            shadows
-            dpr={[1, 2]}
+            dpr={[1, 1.35]}
             camera={{ position: [-18, 22, 26], zoom: 42, near: 0.1, far: 220 }}
-            gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-            frameloop={!visible ? "never" : reduced ? "demand" : "always"}
+            gl={{ antialias: true, alpha: true, powerPreference: "high-performance", stencil: false }}
+            frameloop={!visible || paused ? "never" : reduced ? "demand" : "always"}
           >
             <Scene
               reduced={reduced}

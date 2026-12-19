@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldX,
+  Sparkles,
   Square,
   TriangleAlert,
 } from "lucide-react";
@@ -25,50 +26,8 @@ import { STATUS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const SAMPLE_DIFFS = {
-  fail: {
-    label: "Failing (Secret + SQLi)",
-    criteria: "- Export respects the date filter\n- Unauthenticated requests return 401\n- No raw SQL concatenation or leaked secrets",
-    diff: `diff --git a/src/routes/export.ts b/src/routes/export.ts
---- a/src/routes/export.ts
-+++ b/src/routes/export.ts
-@@ -1,6 +1,18 @@
- import { Router } from "express";
-+import { db } from "../db";
-+const STRIPE_SECRET_KEY = "sk_live_DEMO_NOT_A_REAL_KEY";
-
- export const exportRouter = Router();
-+
-+exportRouter.get("/invoices.csv", async (req, res) => {
-+  const from = req.query.from;
-+  const rows = await db.query("SELECT * FROM invoices WHERE created_at > '" + from + "'");
-+  console.log("exporting", rows.length);
-+  res.type("text/csv").send(toCsv(rows));
-+});
-`,
-  },
-  changes: {
-    label: "Needs Changes (No Tests)",
-    criteria: "- Export endpoint filters by ISO date range\n- Errors are handled and logged cleanly",
-    diff: `diff --git a/src/routes/export.ts b/src/routes/export.ts
---- a/src/routes/export.ts
-+++ b/src/routes/export.ts
-@@ -1,6 +1,15 @@
- import { Router } from "express";
-+import { db } from "../db";
-
- export const exportRouter = Router();
-+
-+exportRouter.get("/invoices.csv", async (req, res) => {
-+  try {
-+    const rows = await db.query("SELECT id, amount_cents FROM invoices WHERE created_at >= $1", [req.query.from]);
-+    // TODO: validate ISO date format
-+    res.type("text/csv").send(toCsv(rows));
-+  } catch (e) {}
-+});
-`,
-  },
   pass: {
-    label: "Passing (Clean + Tested)",
+    label: "Passing (Scoped + Tested)",
     criteria: "- Export respects the date filter\n- Unauthenticated requests return 401\n- Parameterized SQL query with unit test coverage",
     diff: `diff --git a/src/routes/exports.py b/src/routes/exports.py
 --- a/src/routes/exports.py
@@ -99,7 +58,136 @@ diff --git a/tests/test_exports.py b/tests/test_exports.py
 +    assert resp.status_code == 200
 `,
   },
+  changes: {
+    label: "Needs Changes (Swallowed Error + No Tests)",
+    criteria: "- Export endpoint filters by ISO date range\n- Errors are handled and logged cleanly",
+    diff: `diff --git a/src/routes/export.ts b/src/routes/export.ts
+--- a/src/routes/export.ts
++++ b/src/routes/export.ts
+@@ -1,6 +1,15 @@
+ import { Router } from "express";
++import { db } from "../db";
+
+ export const exportRouter = Router();
++
++exportRouter.get("/invoices.csv", async (req, res) => {
++  try {
++    const rows = await db.query("SELECT id, amount_cents FROM invoices WHERE created_at >= $1", [req.query.from]);
++    // TODO: validate ISO date format
++    res.type("text/csv").send(toCsv(rows));
++  } catch (e) {}
++});
+`,
+  },
+  fail: {
+    label: "Failing (Leaked Secret + SQLi)",
+    criteria: "- Export respects the date filter\n- Unauthenticated requests return 401\n- No raw SQL concatenation or leaked secrets",
+    diff: `diff --git a/src/routes/export.ts b/src/routes/export.ts
+--- a/src/routes/export.ts
++++ b/src/routes/export.ts
+@@ -1,6 +1,18 @@
+ import { Router } from "express";
++import { db } from "../db";
++const STRIPE_SECRET_KEY = "sk_live_DEMO_NOT_A_REAL_KEY";
+
+ export const exportRouter = Router();
++
++exportRouter.get("/invoices.csv", async (req, res) => {
++  const from = req.query.from;
++  const rows = await db.query("SELECT * FROM invoices WHERE created_at > '" + from + "'");
++  console.log("exporting", rows.length);
++  res.type("text/csv").send(toCsv(rows));
++});
+`,
+  },
 };
+
+function buildUnitSampleDiff(unit, passing = true) {
+  const codeCandidate =
+    unit.files?.find((f) => /\.(py|ts|tsx|js|jsx|go)$/i.test(f) && !/test|spec/i.test(f)) ||
+    unit.files?.[0] ||
+    "src/services/handler.py";
+  const rawPath = codeCandidate.replace(/\/\*\*$/, "/index.ts").replace(/\*/g, "unit");
+  const isPy = rawPath.endsWith(".py") || unit.files?.some((f) => f.endsWith(".py"));
+  const testPath =
+    unit.files?.find((f) => /test|spec/i.test(f))?.replace(/\*/g, "unit") ||
+    (isPy ? `tests/test_${unit.key.toLowerCase()}.py` : `tests/${unit.key.toLowerCase()}.test.ts`);
+  const checksSummary = (unit.acceptance || []).join(" | ");
+
+  if (!passing) {
+    return `diff --git a/${rawPath} b/${rawPath}
+--- a/${rawPath}
++++ b/${rawPath}
+@@ -1,4 +1,14 @@
++# Unit ${unit.key}: ${unit.title}
++API_SECRET_TOKEN = "sk_live_HARDCODED_DEMO_CREDENTIAL_9912"
++def execute_${unit.key.toLowerCase()}(tenant_id, user_input):
++    query = "SELECT * FROM ledger_entries WHERE tenant_id = '" + tenant_id + "'"
++    print("debug query", query)
++    return query
+diff --git a/config/unscoped_override.yml b/config/unscoped_override.yml
+--- a/config/unscoped_override.yml
++++ b/config/unscoped_override.yml
+@@ -0,0 +1,2 @@
++# Out-of-scope file touched without tests
++bypass_checks: true
+`;
+  }
+
+  if (isPy) {
+    return `diff --git a/${rawPath} b/${rawPath}
+--- a/${rawPath}
++++ b/${rawPath}
+@@ -1,4 +1,19 @@
++from fastapi import HTTPException
++
++async def execute_${unit.key.toLowerCase()}(*, tenant_id: str, idempotency_key: str, authenticated: bool = True, payload: dict | None = None):
++    """Verified implementation satisfying: ${checksSummary}"""
++    if not authenticated or not tenant_id:
++        raise HTTPException(status_code=401, detail="Unauthorized")
++    if payload and payload.get("debit_cents", 0) != payload.get("credit_cents", 0):
++        raise HTTPException(status_code=422, detail="Unbalanced posting")
++    return {"tenant_id": tenant_id, "idempotency_key": idempotency_key, "status": "ok"}
+diff --git a/${testPath} b/${testPath}
+--- a/${testPath}
++++ b/${testPath}
+@@ -0,0 +1,11 @@
++import pytest
++
++@pytest.mark.asyncio
++async def test_${unit.key.toLowerCase()}_enforces_tenant_and_criteria():
++    res = await execute_${unit.key.toLowerCase()}(tenant_id="ten_01", idempotency_key="idem_1")
++    assert res["tenant_id"] == "ten_01"
++    assert res["idempotency_key"] == "idem_1"
+`;
+  }
+
+  return `diff --git a/${rawPath} b/${rawPath}
+--- a/${rawPath}
++++ b/${rawPath}
+@@ -1,3 +1,16 @@
++export async function execute${unit.key}(opts: { tenantId: string; token?: string; dateFrom?: string }) {
++  // Satisfies: ${checksSummary}
++  if (!opts.token || !opts.tenantId) {
++    return { status: 401, error: "Unauthorized" };
++  }
++  return { status: 200, tenantId: opts.tenantId, verified: true };
++}
+diff --git a/${testPath} b/${testPath}
+--- a/${testPath}
++++ b/${testPath}
+@@ -0,0 +1,9 @@
++import { describe, expect, it } from "vitest";
++import { execute${unit.key} } from "../${rawPath}";
++
++describe("${unit.key} ${unit.title}", () => {
++  it("enforces 401 auth and tenant isolation", async () => {
++    expect((await execute${unit.key}({ tenantId: "" })).status).toBe(401);
++    expect((await execute${unit.key}({ tenantId: "t1", token: "ok" })).status).toBe(200);
++  });
++});
+`;
+}
 
 const VERDICTS = {
   PASS: { icon: ShieldCheck, stamp: "border-go bg-go-tint text-go", band: "bg-go", label: "Pass", note: "Every criterion met with evidence." },
@@ -170,7 +258,6 @@ export default function ReviewGate() {
 
   const unit = units.find((u) => u.id === unitId);
 
-  // Only sync unit criteria when the selected unit ID actually changes (avoid wiping edits on reloadUnits)
   useEffect(() => {
     if (unit && syncedUnitIdRef.current !== unit.id) {
       syncedUnitIdRef.current = unit.id;
@@ -190,7 +277,15 @@ export default function ReviewGate() {
     if (!s) return;
     setDiff(s.diff);
     if (!unit) setCriteria(s.criteria);
+    review.reset();
     toast.success(`Loaded "${s.label}" sample diff`);
+  };
+
+  const loadUnitSample = (passing) => {
+    if (!unit) return;
+    setDiff(buildUnitSampleDiff(unit, passing));
+    review.reset();
+    toast.success(`Generated ${passing ? "passing" : "failing"} demo diff for ${unit.key}`);
   };
 
   const run = async () => {
@@ -230,17 +325,31 @@ export default function ReviewGate() {
   return (
     <div>
       <PageHeader
-        eyebrow="Review Gate · Deterministic Verification"
+        eyebrow="Step 05 · Deterministic Diff Verification"
         title="Nothing merges on an agent's word"
-        description="Submit any agent diff or branch output. Archon audits acceptance criteria against evidence and flags security leaks, injection risks, scope drift, and missing tests."
+        description="Select a mission work unit (or run an ad-hoc check), load a sample diff or paste `git diff`, and audit every acceptance criterion, file boundary, and security rule."
       />
+
+      {/* Concise 3-Step Review Gate How-To Strip */}
+      <div className="mb-6 grid gap-3 rounded-2xl border border-line bg-paper-50 p-4 sm:grid-cols-3">
+        {[
+          ["01 · Choose Unit or Ad-Hoc", "Link a mission unit to load its exact file scope and acceptance checks automatically."],
+          ["02 · Paste Diff or Load Sample", "Paste `git diff main...branch` from your terminal—or click any sample preset below to test immediately."],
+          ["03 · Stamp Verdict & Remediate", "Mark Verified on PASS, or copy a 1-click Remediation Brief back to your agent on FAIL."],
+        ].map(([t, d]) => (
+          <div key={t} className="rounded-xl bg-paper-100/60 px-4 py-3">
+            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-sig-deep">{t}</div>
+            <p className="mt-1 text-[12.5px] leading-5 text-ink-2">{d}</p>
+          </div>
+        ))}
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="space-y-5">
           <div className="sheet min-w-0 overflow-hidden">
             <div className="sheet-head bg-paper-100/70">
               <span className="label text-ink">Diff Submission</span>
-              <span className="chip">{unit ? unit.key : "Ad-Hoc Audit"}</span>
+              <span className="chip">{unit ? `${unit.key} · Scope Locked` : "Ad-Hoc Audit"}</span>
             </div>
             <div className="space-y-5 p-6">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -270,6 +379,13 @@ export default function ReviewGate() {
                   </select>
                 </label>
               </div>
+
+              {unit?.files?.length > 0 && (
+                <div className="rounded-xl border border-line bg-paper-100/60 px-3.5 py-2.5">
+                  <span className="label text-ink-3">Allowed File Scope for {unit.key}: </span>
+                  <span className="font-mono text-[11.5px] text-ink">{unit.files.join(", ")}</span>
+                </div>
+              )}
 
               <label className="block">
                 <span className="mb-1.5 flex justify-between">
@@ -301,19 +417,40 @@ export default function ReviewGate() {
                   </div>
                 </div>
 
-                {/* Quick sample diff presets */}
+                {/* Unit-aware OR general demo sample presets */}
                 <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">Load sample:</span>
-                  {Object.entries(SAMPLE_DIFFS).map(([key, item]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => loadSample(key)}
-                      className="rounded-full border border-line-strong bg-paper-100/70 px-2.5 py-0.5 font-mono text-[10.5px] text-ink-2 transition-colors hover:border-forest hover:bg-paper-50 hover:text-ink"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">
+                    {unit ? `Demo diff for ${unit.key}:` : "Demo samples:"}
+                  </span>
+                  {unit ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => loadUnitSample(true)}
+                        className="inline-flex items-center gap-1 rounded-full border border-go/35 bg-go-tint/70 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-go transition-colors hover:bg-go hover:text-white"
+                      >
+                        <Sparkles className="h-3 w-3" /> Passing Diff ({unit.key})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => loadUnitSample(false)}
+                        className="inline-flex items-center gap-1 rounded-full border border-stop/35 bg-stop-tint/70 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-stop transition-colors hover:bg-stop hover:text-white"
+                      >
+                        Failing Diff (Secret + Out-of-Scope)
+                      </button>
+                    </>
+                  ) : (
+                    Object.entries(SAMPLE_DIFFS).map(([key, item]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => loadSample(key)}
+                        className="rounded-full border border-line-strong bg-paper-100/70 px-2.5 py-0.5 font-mono text-[10.5px] text-ink-2 transition-colors hover:border-forest hover:bg-paper-50 hover:text-ink"
+                      >
+                        {item.label}
+                      </button>
+                    ))
+                  )}
                 </div>
 
                 {previewDiff && diff ? (
@@ -322,7 +459,7 @@ export default function ReviewGate() {
                   <textarea
                     value={diff}
                     onChange={(e) => setDiff(e.target.value)}
-                    rows={14}
+                    rows={13}
                     spellCheck={false}
                     placeholder="git diff main...agent/branch | pbcopy, then paste here"
                     className="field bg-forest font-mono text-[12px] leading-5 text-paper-100 placeholder:text-paper-300/50 focus:border-sig"
@@ -331,7 +468,7 @@ export default function ReviewGate() {
               </div>
             </div>
             <div className="flex flex-col gap-3 border-t border-line bg-paper-100/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[12px] text-ink-3">Sanitize real credentials before pasting diffs.</p>
+              <p className="text-[12px] text-ink-3">Sanitize live production keys before pasting diffs.</p>
               <div className="flex items-center gap-2">
                 {diff && !review.streaming && (
                   <button
@@ -396,11 +533,11 @@ export default function ReviewGate() {
           <AnimatePresence mode="wait">
             {!review.output && !review.streaming && !review.error ? (
               <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex h-full min-h-[580px] flex-col">
-                <div className="relative h-52 overflow-hidden bg-forest-deep">
-                  <img src="/images/blueprint-security.jpg" alt="Review Gate" className="h-full w-full object-cover opacity-85" />
+                <div className="relative h-56 overflow-hidden bg-forest-deep">
+                  <img src="/images/archon-review-gate.jpg" alt="Review Gate" className="h-full w-full object-cover opacity-92" />
                   <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/85 via-transparent to-transparent" />
                   <span className="absolute bottom-4 left-6 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">
-                    Automated Audit Engine · Ready
+                    Deterministic Audit Engine · Ready
                   </span>
                 </div>
                 <div className="grid flex-1 place-items-center px-8 py-12 text-center">
@@ -408,9 +545,9 @@ export default function ReviewGate() {
                     <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-paper-100 text-forest">
                       <FileDiff className="h-6 w-6" />
                     </div>
-                    <p className="title mt-5 text-[30px] text-ink">Awaiting a diff</p>
+                    <p className="title mt-5 text-[30px] text-ink">Awaiting a diff submission</p>
                     <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink-3">
-                      Load one of the sample diffs on the left or paste a real branch diff to receive a stamped verdict, criterion evidence, and security findings.
+                      Click one of the demo diff chips on the left or paste a real branch diff to receive a stamped verdict, criterion evidence, and security findings.
                     </p>
                   </div>
                 </div>
@@ -423,9 +560,9 @@ export default function ReviewGate() {
                   {v ? (
                     <div className="flex flex-wrap items-center gap-4">
                       <motion.div
-                        initial={{ scale: 1.2, opacity: 0 }}
+                        initial={{ scale: 1.12, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
-                        transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                        transition={{ type: "spring", stiffness: 320, damping: 22 }}
                         className={cn("inline-flex items-center gap-2 rounded-2xl border px-4 py-2", v.stamp)}
                       >
                         <v.icon className="h-5 w-5" />

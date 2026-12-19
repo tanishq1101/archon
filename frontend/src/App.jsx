@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -30,6 +30,33 @@ function FullScreenLoader() {
   );
 }
 
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const targetId = hash.replace(/^#/, "");
+      const attemptScroll = () => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+          return true;
+        }
+        return false;
+      };
+      if (!attemptScroll()) {
+        const timer = setTimeout(attemptScroll, 120);
+        return () => clearTimeout(timer);
+      }
+      return undefined;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    return undefined;
+  }, [pathname, hash]);
+
+  return null;
+}
+
 function Protected({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -41,13 +68,16 @@ function Protected({ children }) {
 export default function App() {
   return (
     <ErrorBoundary>
+      <ScrollManager />
       <Suspense fallback={<FullScreenLoader />}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/sign-in/*" element={<AuthPage mode="sign-in" />} />
           <Route path="/sign-up/*" element={<AuthPage mode="sign-up" />} />
           <Route path="/privacy" element={<Legal kind="privacy" />} />
+          <Route path="/privacy-policy" element={<Legal kind="privacy" />} />
           <Route path="/terms" element={<Legal kind="terms" />} />
+          <Route path="/terms-and-conditions" element={<Legal kind="terms" />} />
           <Route
             path="/app"
             element={
