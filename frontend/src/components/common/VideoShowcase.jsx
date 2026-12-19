@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Maximize2, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { useModal } from "@/hooks/useModal";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,14 +25,7 @@ export default function VideoShowcase({
   const [progress, setProgress] = useState(0);
   const [theater, setTheater] = useState(false);
 
-  useEffect(() => {
-    if (!theater) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") setTheater(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [theater]);
+  useModal(theater, () => setTheater(false));
 
   const toggle = (e) => {
     e.stopPropagation();

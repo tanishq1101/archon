@@ -9,12 +9,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from backend import ai_engine, graph, retrieval
+from backend import ai_engine, graph, policy, retrieval
 from backend.activity import log_event, now_iso
 from backend.auth import get_current_user
 from backend.database import db
 from backend.rate_limit import limiter
-from backend.routers.missions import get_owned, recompute_waves, serialize, serialize_unit, unit_meta
+from backend.routers.missions import get_owned, load_units, recompute_waves, serialize, serialize_unit, stamp_status, unit_meta
 from backend.routers.units import AGENTS, COMPLEXITY, LANES, RISKS
 from backend.routers.vault import user_docs
 
@@ -255,14 +255,35 @@ async def review(request: Request, data: ReviewIn, current_user=Depends(get_curr
 
     async def save(text: str):
         lines = text.splitlines()
-        first = lines[0].upper() if lines else ""
-        verdict = "PASS" if "PASS" in first else "FAIL" if "FAIL" in first else "NEEDS CHANGES"
+        verdict = policy.verdict_from_text(text) or "NEEDS CHANGES"
         summary = lines[1].strip()[:240] if len(lines) > 1 else ""
         await log_event(uid, "review." + verdict.lower().replace(" ", "_"), unit.get("title", "Ad-hoc diff") if unit else "Ad-hoc diff")
-        if unit:
-            meta = dict(unit_meta(unit))
-            meta["review"] = {"verdict": verdict, "summary": summary, "at": now_iso()}
-            await db.units.update({"id": unit["id"], "user_id": uid}, {"meta": meta})
+        if not unit:
+            return
+        # Re-read the unit: the stream can take a while and the operator may
+        # have moved it on the board in the meantime.
+        current = await db.units.find_one({"id": unit["id"], "user_id": uid}) or unit
+        meta = dict(unit_meta(current))
+        mission_id = current.get("project_id")
+        mission = await db.missions.find_one({"id": mission_id, "user_id": uid}) if mission_id else None
+        autonomy = ((mission or {}).get("meta") or {}).get("autonomy", "supervised")
+        siblings = await load_units(mission_id, uid) if mission_id else []
+        on_path = meta.get("key") in graph.critical_path(siblings) if siblings else False
+        old_status = current.get("status", "todo")
+        outcome = policy.decide(autonomy, verdict, current.get("priority", "medium"), old_status, on_path)
+        meta["review"] = {
+            "verdict": verdict,
+            "summary": summary,
+            "at": now_iso(),
+            "policy": {**outcome, "autonomy": autonomy, "from": old_status},
+        }
+        patch = {"meta": meta}
+        if outcome["status"] != old_status:
+            patch["status"] = outcome["status"]
+            stamp_status(meta, old_status, outcome["status"])
+        await db.units.update({"id": current["id"], "user_id": uid}, patch)
+        if outcome["status"] != old_status:
+            await log_event(uid, f"unit.{outcome['status']}", f"{meta.get('key', '')} {current.get('title', '')} · {outcome['reason']}")
 
     return sse_response(tee(ai_engine.stream("review", messages, {"diff": data.diff, "criteria": criteria, "unit_files": unit_files}), save))
 

@@ -16,6 +16,7 @@ import {
   Terminal,
   X,
 } from "lucide-react";
+import { useModal } from "@/hooks/useModal";
 import { CountUp } from "@/components/common/Numbers";
 import { CoreFallback } from "@/components/three/CoreFallback";
 import { useAuth } from "@/context/AuthContext";
@@ -51,7 +52,7 @@ const CHAPTERS = [
   {
     id: "charter",
     num: "02",
-    tab: "01 · Vault & Spec",
+    tab: "Vault & Spec",
     eyebrow: "How To Use · Step 01 · Context Vault & Specification",
     headline: (
       <>
@@ -74,7 +75,7 @@ const CHAPTERS = [
   {
     id: "waves",
     num: "03",
-    tab: "02 · Parallel Waves",
+    tab: "Parallel Waves",
     eyebrow: "How To Use · Step 02 · Work Graph & Agent Dispatch",
     headline: (
       <>
@@ -97,7 +98,7 @@ const CHAPTERS = [
   {
     id: "gate",
     num: "04",
-    tab: "03 · Review Gate",
+    tab: "Review Gate",
     eyebrow: "How To Use · Step 03 · Deterministic Review Gate",
     headline: (
       <>
@@ -127,6 +128,7 @@ export default function HeroScrollShowcase({ metrics }) {
   const [manualOverride, setManualOverride] = useState(null);
   const [paused, setPaused] = useState(false);
   const [filmOpen, setFilmOpen] = useState(false);
+  useModal(filmOpen, () => setFilmOpen(false));
   const [hoveredUnit, setHoveredUnit] = useState(null);
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [isDesktop, setIsDesktop] = useState(() => (typeof window !== "undefined" ? window.innerWidth >= 1024 : true));
@@ -257,8 +259,8 @@ export default function HeroScrollShowcase({ metrics }) {
           </div>
 
           {/* Center Row: Scroll-Driven Narrative on Left + Interactive 3D Unit HUD on Right */}
-          <div className="my-auto grid items-center gap-6 py-3 lg:grid-cols-[minmax(0,515px)_1fr]">
-            <div className="pointer-events-auto">
+          <div className="my-auto grid grid-cols-[minmax(0,1fr)] items-center gap-6 py-3 lg:grid-cols-[minmax(0,515px)_1fr]">
+            <div className="pointer-events-auto min-w-0">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={active.id}
@@ -268,8 +270,8 @@ export default function HeroScrollShowcase({ metrics }) {
                   transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <div className="mb-2.5 flex items-center gap-3">
-                    <span className="h-px w-8 bg-sig-light" />
-                    <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-sig-light">
+                    <span className="h-px w-8 shrink-0 bg-sig-light" />
+                    <span className="min-w-0 font-mono text-[10px] uppercase leading-4 tracking-[0.18em] text-sig-light">
                       {active.eyebrow}
                     </span>
                   </div>

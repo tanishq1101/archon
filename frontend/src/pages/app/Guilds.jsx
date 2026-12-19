@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Check, Layers, MapPin, MessageSquare, Plus, Rocket, Search, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
@@ -13,6 +14,7 @@ function GuildDetailModal({ guildId, onClose, onToggleJoin }) {
   const { data, loading, reload } = useResource(guildId ? `/community/guilds/${guildId}` : null, { skip: !guildId });
   const guild = data?.guild;
   const lead = data?.lead_fellow;
+  useModal(Boolean(guildId), onClose);
 
   const handleToggle = async () => {
     await onToggleJoin(guild.id);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -15,11 +15,14 @@ import {
   Search,
   ShieldCheck,
   Users,
+  WifiOff,
   X,
 } from "lucide-react";
 import { LogoMark } from "@/components/common/Logo";
 import VideoShowcase from "@/components/common/VideoShowcase";
 import { useAuth } from "@/context/AuthContext";
+import { HEALTH_LABEL, useHealth } from "@/hooks/useHealth";
+import { useModal } from "@/hooks/useModal";
 import { api } from "@/lib/api";
 import { SHOWCASE_VIDEOS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -195,11 +198,47 @@ function Clock() {
   return <span className="num">{now.toISOString().slice(11, 19)} UTC</span>;
 }
 
+function HealthPill({ health }) {
+  const meta = HEALTH_LABEL[health.status];
+  const info = health.info;
+  const title = info
+    ? `Storage: ${info.data} · AI: ${info.ai} · Auth: ${info.auth}${info.db ? ` · DB: ${info.db}` : ""}`
+    : "Checking API status";
+  return (
+    <span className="flex items-center gap-1.5" title={title} aria-live="polite">
+      <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} /> {meta.text}
+      {info?.ai === "mock" && health.status === "online" && <span className="text-ink-4">· mock ai</span>}
+    </span>
+  );
+}
+
+function RouteFallback() {
+  return (
+    <div aria-busy="true" aria-label="Loading page">
+      <div className="fixed inset-x-0 top-0 z-[60] h-0.5 overflow-hidden bg-sig/15 lg:left-[268px]">
+        <div className="h-full w-1/3 animate-scan bg-sig" />
+      </div>
+      <div className="space-y-4">
+        <div className="skeleton h-4 w-40" />
+        <div className="skeleton h-12 w-80 max-w-full" />
+        <div className="skeleton h-5 w-[32rem] max-w-full" />
+        <div className="grid gap-4 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton h-32" />
+          ))}
+        </div>
+        <div className="skeleton h-72" />
+      </div>
+    </div>
+  );
+}
+
 function CommandPalette({ open, onClose }) {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const [liveItems, setLiveItems] = useState([]);
+  useModal(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -220,12 +259,12 @@ function CommandPalette({ open, onClose }) {
       }
       if (vRes.status === "fulfilled") {
         (vRes.value.data || []).slice(0, 8).forEach((d) =>
-          next.push({ label: d.title, hint: `Vault · ${d.kind}`, to: "/app/vault", icon: BookOpenCheck }),
+          next.push({ label: d.title, hint: `Vault · ${d.kind}`, to: `/app/vault?doc=${d.id}`, icon: BookOpenCheck }),
         );
       }
       if (bRes.status === "fulfilled") {
         (bRes.value.data || []).slice(0, 6).forEach((b) =>
-          next.push({ label: b.title, hint: `Blueprint · ${b.category}`, to: "/app/blueprints", icon: Layers }),
+          next.push({ label: b.title, hint: `Blueprint · ${b.category}`, to: `/app/blueprints?q=${encodeURIComponent(b.title)}`, icon: Layers }),
         );
       }
       setLiveItems(next);
@@ -291,10 +330,9 @@ function CommandPalette({ open, onClose }) {
                     setActive((a) => Math.max(a - 1, 0));
                   }
                   if (e.key === "Enter") go(filtered[active]);
-                  if (e.key === "Escape") onClose();
                 }}
                 placeholder="Search missions, vault docs, blueprints, or routes…"
-                className="h-13 flex-1 bg-transparent py-3.5 text-[15px] text-ink placeholder:text-ink-4 focus:outline-none"
+                className="h-12 flex-1 bg-transparent py-3.5 text-[15px] text-ink placeholder:text-ink-4 focus:outline-none"
               />
               <span className="kbd">esc</span>
             </div>
@@ -328,6 +366,7 @@ function CommandPalette({ open, onClose }) {
 
 export default function AppShell() {
   const location = useLocation();
+  const health = useHealth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -383,6 +422,13 @@ export default function AppShell() {
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-forest px-4 py-3 lg:hidden">
         <RailLogo />
         <div className="flex items-center gap-2">
+          <button
+            className="grid h-9 w-9 place-items-center rounded-full text-paper-50 hover:bg-white/10"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Quick jump"
+          >
+            <Search className="h-4 w-4" />
+          </button>
           <Link to="/app/missions/new" className="grid h-9 w-9 place-items-center rounded-full bg-sig text-white" aria-label="New mission">
             <Plus className="h-4 w-4" />
           </Link>
@@ -439,19 +485,43 @@ export default function AppShell() {
               <Command className="h-3.5 w-3.5 text-sig" />
               Community Hub
             </Link>
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Engine Ready
-            </span>
+            <HealthPill health={health} />
             <Clock />
           </div>
         </div>
 
-        <div
+        <AnimatePresence>
+          {health.status === "offline" && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden border-b border-stop/25 bg-stop-tint"
+              role="status"
+            >
+              <div className="mx-auto flex max-w-[1320px] items-center gap-2.5 px-4 py-2.5 text-[13px] text-ink sm:px-6 lg:px-10">
+                <WifiOff className="h-4 w-4 shrink-0 text-stop" />
+                <span>
+                  <strong className="font-semibold text-stop">Can&apos;t reach the Archon API.</strong> Changes won&apos;t save until it is back. Retrying automatically.
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <motion.div
           key={location.pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-[1320px] px-4 py-7 sm:px-6 lg:px-10 lg:py-9"
         >
-          <Outlet />
-        </div>
+          {/* Route-level boundary: lazy page chunks show a skeleton inside the
+              shell instead of replacing the whole console with the app loader. */}
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
+        </motion.div>
       </main>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

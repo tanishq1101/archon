@@ -158,10 +158,40 @@ async def general_exception_handler(request: Request, exc: Exception):
     )
 
 # ========== HEALTH CHECK ==========
+_db_probe = {"at": 0.0, "ok": True}
+DB_PROBE_TTL = 15.0  # seconds; the console polls every 30s per open tab
+
+
+async def _db_ok() -> bool:
+    """Cheap storage round-trip, cached so health polling stays light."""
+    now = time.monotonic()
+    if now - _db_probe["at"] < DB_PROBE_TTL:
+        return _db_probe["ok"]
+    try:
+        await db.events.count({"user_id": "__healthcheck__"})
+        ok = True
+    except Exception as err:  # noqa: BLE001 - report, never raise from health
+        logger.warning("Health probe: storage unreachable: %s", err)
+        ok = False
+    _db_probe.update(at=now, ok=ok)
+    return ok
+
+
 @app.get("/healthz", tags=["Health"])
 @app.get("/api/health", tags=["Health"])
 async def healthz():
-    return {"status": "OK", "data": db.backend, "ai": config.AI_PROVIDER, "auth": "clerk" if config.CLERK_JWKS_URL else "dev"}
+    db_ok = await _db_ok()
+    return JSONResponse(
+        status_code=200 if db_ok else 503,
+        content={
+            "status": "OK" if db_ok else "DEGRADED",
+            "data": db.backend,
+            "db": "ok" if db_ok else "error",
+            "ai": config.AI_PROVIDER,
+            "auth": "clerk" if config.CLERK_JWKS_URL else "dev",
+            "version": app.version,
+        },
+    )
 
 # ========== INCLUDE ROUTERS ==========
 app.include_router(auth_router, prefix="/api")

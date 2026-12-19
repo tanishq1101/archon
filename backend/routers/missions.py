@@ -47,6 +47,24 @@ def unit_meta(u: dict) -> dict:
     return meta
 
 
+def stamp_status(meta: dict, old: Optional[str], new: str) -> None:
+    """Record lifecycle timestamps on a unit's meta when its status changes.
+
+    started_at is set the first time a unit leaves the queue and kept after
+    that; completed_at tracks the latest time it reached done and is cleared
+    if it is reopened. Together they give real cycle time per unit.
+    """
+    if old == new:
+        return
+    now = now_iso()
+    if new in ("in_progress", "review", "done") and not meta.get("started_at"):
+        meta["started_at"] = now
+    if new == "done":
+        meta["completed_at"] = now
+    elif old == "done":
+        meta.pop("completed_at", None)
+
+
 def phase(mission: dict, units: List[dict]) -> str:
     if units and all(u.get("status") == "done" for u in units):
         return "shipped"
@@ -160,6 +178,8 @@ def serialize_unit(u: dict) -> dict:
         "est_tokens": meta.get("est_tokens", 0),
         "actual_tokens": meta.get("actual_tokens", 0),
         "review": meta.get("review"),
+        "started_at": meta.get("started_at"),
+        "completed_at": meta.get("completed_at"),
         "blocked_by": u.get("blocked_by", []),
         "ready": u.get("ready", False),
         "created_at": u.get("created_at"),
@@ -306,7 +326,9 @@ async def dispatch_ready_wave(mission_id: str, current_user=Depends(get_current_
     batch = [u for u in ready if int(u.get("sprint") or 1) == target_wave]
     keys = []
     for u in batch:
-        await db.units.update({"id": u["id"], "user_id": uid}, {"status": "in_progress"})
+        meta = dict(unit_meta(u))
+        stamp_status(meta, u.get("status"), "in_progress")
+        await db.units.update({"id": u["id"], "user_id": uid}, {"status": "in_progress", "meta": meta})
         keys.append(unit_meta(u).get("key", ""))
     await log_event(uid, "unit.in_progress", f"Dispatched Wave {target_wave}: {', '.join(keys)}")
     refreshed = await load_units(mission_id, uid)

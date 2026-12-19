@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpenCheck,
@@ -16,12 +17,14 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { useStream } from "@/hooks/useStream";
 import { VAULT_KINDS } from "@/lib/constants";
 import { download, slug, timeAgo } from "@/lib/format";
 import Markdown from "@/components/common/Markdown";
+import SegmentedTabs from "@/components/common/SegmentedTabs";
 import Confirm from "@/components/common/Confirm";
 import { EmptyState, ErrorNote, PageHeader, Spinner } from "@/components/common/States";
 import { cn } from "@/lib/utils";
@@ -72,12 +75,7 @@ function DocEditor({ open, doc, missions, onClose, onSaved }) {
     setError(null);
   }, [open, doc]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useModal(open, onClose);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -353,7 +351,16 @@ export default function Vault() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("all");
   const [editor, setEditor] = useState({ open: false, doc: null });
-  const [selected, setSelected] = useState(null);
+  const [params] = useSearchParams();
+  // Deep link from the command palette: /app/vault?doc=<id>
+  const [selected, setSelected] = useState(() => params.get("doc"));
+  useEffect(() => {
+    const doc = params.get("doc");
+    if (doc) {
+      setSelected(doc);
+      setTab("docs");
+    }
+  }, [params]);
   const [toDelete, setToDelete] = useState(null);
   const [seeding, setSeeding] = useState(false);
 
@@ -414,27 +421,17 @@ export default function Vault() {
         }
       />
 
-      <div className="mb-6 inline-flex rounded-full border border-line-strong bg-paper-50 p-1 shadow-sm" role="tablist">
-        {[
-          ["docs", "Archive", BookOpenCheck],
-          ["ask", "Ask Vault", MessageSquareText],
-          ["agents", "AGENTS.md", FileCode2],
-        ].map(([k, label, Icon]) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => setTab(k)}
-            className={cn(
-              "flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium transition-all",
-              tab === k ? "bg-forest text-paper-50 shadow-sm" : "text-ink-3 hover:text-ink",
-            )}
-          >
-            <Icon className={cn("h-3.5 w-3.5", tab === k && "text-sig-light")} />
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        className="mb-6"
+        ariaLabel="Vault views"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "docs", label: "Archive", icon: BookOpenCheck },
+          { id: "ask", label: "Ask Vault", icon: MessageSquareText },
+          { id: "agents", label: "AGENTS.md", icon: FileCode2 },
+        ]}
+      />
       <ErrorNote>{error}</ErrorNote>
 
       {tab === "ask" && (
@@ -469,8 +466,8 @@ export default function Vault() {
             }
           />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-            <div className="space-y-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-3">
               <label className="relative block">
                 <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter records…" className="field rounded-full pl-10" />

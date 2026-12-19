@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, GitFork, Plus, Rocket, Search, Sparkles, Star, X } from "lucide-react";
 import { toast } from "sonner";
+import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
@@ -25,6 +26,7 @@ const COVER_OPTIONS = [
 ];
 
 function PublishModal({ open, onClose, onCreated }) {
+  useModal(open, onClose);
   const [form, setForm] = useState({
     title: "",
     category: "Distributed Systems",
@@ -170,8 +172,13 @@ export default function Blueprints() {
   const { data: blueprints, setData: setBlueprints, loading, error } = useResource("/community/blueprints", { initial: [] });
   const [cat, setCat] = useState("All");
   const [sort, setSort] = useState("stars");
-  const [q, setQ] = useState("");
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(() => params.get("q") || "");
+  useEffect(() => {
+    if (params.get("q")) setQ(params.get("q"));
+  }, [params]);
   const [preview, setPreview] = useState(null);
+  useModal(Boolean(preview), () => setPreview(null));
   const [publishOpen, setPublishOpen] = useState(false);
   const [cloningId, setCloningId] = useState(null);
   const [launchingId, setLaunchingId] = useState(null);
