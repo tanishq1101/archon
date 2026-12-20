@@ -12,14 +12,16 @@ Two interchangeable backends expose the same small async API:
 `query` is a dict of equality filters. Every router call passes `user_id`, so
 tenant scoping is enforced in the same statement as the read or write.
 
-Table names are kept from the original deployment (ghostboard_*) so existing
-rows survive the product pivot: old projects become missions, old tasks
-become work units.
+Production runs on plain Postgres (Neon) through psycopg; development and
+tests use the in-memory tables. The schema lives in backend/db/schema.sql.
 """
 import asyncio
 import copy
 import logging
 import threading
+import uuid
+from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend import config
@@ -55,8 +57,10 @@ class MemoryTable:
         rows = await self.find(query, limit=1)
         return rows[0] if rows else None
 
-    async def insert(self, doc: dict) -> dict:
+    async def insert(self, doc: dict, ignore_conflict: bool = False) -> dict:
         with self._lock:
+            if ignore_conflict and doc.get("id") is not None and any(r.get("id") == doc["id"] for r in self.rows):
+                return doc
             self.rows.append(copy.deepcopy(doc))
         return doc
 
@@ -85,122 +89,212 @@ class MemoryTable:
             return sum(1 for r in self.rows if self._match(r, query))
 
 
-class SupabaseTable:
-    """Thin async wrapper over the (synchronous) supabase-py client.
+class PostgresTable:
+    """Async wrapper over a plain Postgres table (Neon or any other Postgres).
 
-    Calls run in a worker thread so a slow database round-trip never blocks
-    the event loop that is also streaming AI responses.
-
-    The `meta` jsonb column is added by migrations/002_archon_agents.sql. Until
-    that migration runs, writes retry without `meta` (logged once) so the app
-    keeps working with reduced detail instead of failing every request.
+    psycopg is synchronous, so each call runs in a worker thread and a slow
+    round-trip never blocks the event loop that is also streaming AI output.
+    Rows come back shaped like JSON (uuid -> str, timestamps -> ISO strings)
+    so routers see the same values they always did.
     """
 
-    def __init__(self, client, name: str, has_meta: bool = False):
-        self.client = client
+    def __init__(self, pool, name: str, json_cols: Tuple[str, ...] = ()):
+        self.pool = pool
         self.name = name
-        self.meta_supported = has_meta
+        self.json_cols = set(json_cols)
 
-    def _filtered(self, builder, query: Query):
-        for k, v in query.items():
-            builder = builder.eq(k, v)
-        return builder
+    # -- helpers ---------------------------------------------------------
+    def _in(self, col: str, value: Any) -> Any:
+        from psycopg.types.json import Jsonb
+
+        if isinstance(value, dict) or (col in self.json_cols and isinstance(value, list)):
+            return Jsonb(value)
+        return value
 
     @staticmethod
-    def _is_missing_meta(err: Exception) -> bool:
-        text = str(err).lower()
-        return "meta" in text and ("column" in text or "pgrst204" in text)
+    def _out(row: dict) -> dict:
+        out = {}
+        for k, v in row.items():
+            if isinstance(v, uuid.UUID):
+                v = str(v)
+            elif isinstance(v, datetime):
+                v = v.astimezone(timezone.utc).isoformat() if v.tzinfo else v.isoformat()
+            elif isinstance(v, date):
+                v = v.isoformat()
+            out[k] = v
+        return out
 
-    def _strip_meta(self, doc: dict) -> dict:
-        if self.meta_supported:
-            return doc
-        return {k: v for k, v in doc.items() if k != "meta"}
+    @staticmethod
+    def _where(query: Query):
+        from psycopg import sql
 
-    def _disable_meta(self):
-        if self.meta_supported:
-            self.meta_supported = False
-            logger.warning(
-                "Table %s has no `meta` column; run backend/migrations/002_archon_agents.sql "
-                "to persist dependencies, verify commands and agent routing.", self.name
-            )
+        if not query:
+            return sql.SQL(""), []
+        parts, params = [], []
+        for k, v in query.items():
+            if v is None:
+                parts.append(sql.SQL("{} IS NULL").format(sql.Identifier(k)))
+            else:
+                parts.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
+                params.append(v)
+        return sql.SQL(" WHERE ") + sql.SQL(" AND ").join(parts), params
 
-    async def _write(self, fn, payload):
-        try:
-            return await asyncio.to_thread(fn, payload)
-        except Exception as err:  # noqa: BLE001 - re-raised below when unrelated
-            if self.meta_supported and self._is_missing_meta(err):
-                self._disable_meta()
-                if isinstance(payload, list):
-                    payload = [self._strip_meta(p) for p in payload]
-                else:
-                    payload = self._strip_meta(payload)
-                return await asyncio.to_thread(fn, payload)
-            raise
+    def _run(self, statement, params, fetch: str = "all"):
+        from psycopg.rows import dict_row
 
+        ensure_schema(self.pool)
+        with self.pool.connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(statement, params)
+                if fetch == "all":
+                    return [self._out(r) for r in cur.fetchall()]
+                if fetch == "one":
+                    row = cur.fetchone()
+                    return self._out(row) if row else None
+                return cur.rowcount
+
+    # -- public API (same as MemoryTable) ----------------------------------
     async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
-        def run():
-            q = self._filtered(self.client.table(self.name).select("*"), query)
-            if order:
-                q = q.order(order[0], desc=order[1])
-            return q.range(offset, offset + limit - 1).execute().data or []
-        return await asyncio.to_thread(run)
+        from psycopg import sql
+
+        where, params = self._where(query)
+        stmt = sql.SQL("SELECT * FROM {}").format(sql.Identifier(self.name)) + where
+        if order:
+            col, desc = order
+            stmt += sql.SQL(" ORDER BY {} {}").format(sql.Identifier(col), sql.SQL("DESC" if desc else "ASC"))
+        stmt += sql.SQL(" LIMIT %s OFFSET %s")
+        return await asyncio.to_thread(self._run, stmt, [*params, limit, offset])
 
     async def find_one(self, query: Query) -> Optional[dict]:
         rows = await self.find(query, limit=1)
         return rows[0] if rows else None
 
-    async def insert(self, doc: dict) -> dict:
-        def run(payload):
-            return self.client.table(self.name).insert(payload).execute()
-        await self._write(run, self._strip_meta(doc))
+    def _insert_stmt(self, docs: List[dict], ignore_conflict: bool):
+        from psycopg import sql
+
+        cols = list(docs[0].keys())
+        row_sql = sql.SQL("({})").format(sql.SQL(", ").join(sql.Placeholder() * len(cols)))
+        stmt = sql.SQL("INSERT INTO {} ({}) VALUES {}").format(
+            sql.Identifier(self.name),
+            sql.SQL(", ").join(sql.Identifier(c) for c in cols),
+            sql.SQL(", ").join([row_sql] * len(docs)),
+        )
+        if ignore_conflict:
+            stmt += sql.SQL(" ON CONFLICT DO NOTHING")
+        params = [self._in(c, d.get(c)) for d in docs for c in cols]
+        return stmt, params
+
+    async def insert(self, doc: dict, ignore_conflict: bool = False) -> dict:
+        stmt, params = self._insert_stmt([doc], ignore_conflict)
+        await asyncio.to_thread(self._run, stmt, params, "count")
         return doc
 
     async def insert_many(self, docs: List[dict]) -> List[dict]:
         if not docs:
             return docs
-
-        def run(payload):
-            # One request: the batch lands together or fails together.
-            return self.client.table(self.name).insert(payload).execute()
-        await self._write(run, [self._strip_meta(d) for d in docs])
+        # Every row must carry the same keys; one statement lands together or fails together.
+        keys = set(docs[0].keys())
+        rows = [{k: d.get(k) for k in keys} for d in docs]
+        stmt, params = self._insert_stmt(rows, False)
+        await asyncio.to_thread(self._run, stmt, params, "count")
         return docs
 
     async def update(self, query: Query, patch: dict) -> Optional[dict]:
-        def run(payload):
-            q = self._filtered(self.client.table(self.name).update(payload), query)
-            return q.execute()
-        res = await self._write(run, self._strip_meta(patch))
-        return (res.data or [None])[0]
+        from psycopg import sql
+
+        if not patch:
+            return await self.find_one(query)
+        sets = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(k)) for k in patch)
+        where, params = self._where(query)
+        stmt = sql.SQL("UPDATE {} SET ").format(sql.Identifier(self.name)) + sets + where + sql.SQL(" RETURNING *")
+        values = [self._in(k, v) for k, v in patch.items()]
+        rows = await asyncio.to_thread(self._run, stmt, [*values, *params])
+        return rows[0] if rows else None
 
     async def delete(self, query: Query) -> int:
-        def run():
-            return self._filtered(self.client.table(self.name).delete(), query).execute()
-        res = await asyncio.to_thread(run)
-        return len(res.data or [])
+        from psycopg import sql
+
+        where, params = self._where(query)
+        stmt = sql.SQL("DELETE FROM {}").format(sql.Identifier(self.name)) + where
+        return await asyncio.to_thread(self._run, stmt, params, "count")
 
     async def count(self, query: Query) -> int:
-        def run():
-            q = self._filtered(self.client.table(self.name).select("id", count="exact"), query)
-            return q.limit(1).execute()
-        res = await asyncio.to_thread(run)
-        return res.count or 0
+        from psycopg import sql
+
+        where, params = self._where(query)
+        stmt = sql.SQL("SELECT count(*) AS n FROM {}").format(sql.Identifier(self.name)) + where
+        row = await asyncio.to_thread(self._run, stmt, params, "one")
+        return int(row["n"]) if row else 0
+
+
+SCHEMA_FILE = Path(__file__).parent / "db" / "schema.sql"
+_schema_lock = threading.Lock()
+_schema_ready = False
+
+
+def ensure_schema(pool) -> None:
+    """Create missing tables once per process. Every statement is IF NOT EXISTS,
+    so this is a no-op on a database that is already set up."""
+    global _schema_ready
+    if _schema_ready:
+        return
+    with _schema_lock:
+        if _schema_ready:
+            return
+        with pool.connection() as conn:
+            # Serialise concurrent cold starts so two CREATE TABLEs never race.
+            conn.execute("SELECT pg_advisory_lock(727001)")
+            try:
+                conn.execute(SCHEMA_FILE.read_text())
+            finally:
+                conn.execute("SELECT pg_advisory_unlock(727001)")
+        _schema_ready = True
+
+
+def make_pool(url: str):
+    """Small, lazily opened pool. Serverless instances are short lived, so keep
+    few connections and check each one before use (Neon closes idle ones).
+    prepare_threshold=None keeps it working behind Neon's pooled (PgBouncer) URL."""
+    import atexit
+
+    from psycopg_pool import ConnectionPool
+
+    pool = ConnectionPool(
+        url,
+        min_size=0,
+        max_size=4,
+        max_idle=60,
+        kwargs={"autocommit": True, "prepare_threshold": None},
+        check=ConnectionPool.check_connection,
+        open=True,
+        timeout=15,
+    )
+    atexit.register(pool.close)
+    return pool
+
+
+TABLES = {
+    # attribute: (table name, jsonb columns)
+    "missions": ("missions", ("meta",)),
+    "units": ("units", ("meta",)),
+    "vault": ("vault_docs", ()),
+    "events": ("activity", ()),
+    "posts": ("community_posts", ("author",)),
+    "comments": ("community_comments", ()),
+    "reactions": ("community_reactions", ()),
+    "blueprints": ("community_blueprints", ()),
+}
 
 
 class Database:
     def __init__(self):
-        if config.DATA_BACKEND == "supabase":
-            from supabase import create_client
-
-            client = create_client(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY)
-            self.missions = SupabaseTable(client, "ghostboard_projects", has_meta=True)
-            self.units = SupabaseTable(client, "ghostboard_tasks", has_meta=True)
-            self.vault = SupabaseTable(client, "ghostboard_memory_docs")
-            self.events = SupabaseTable(client, "ghostboard_ai_queries")
+        if config.DATA_BACKEND == "postgres":
+            pool = make_pool(config.DATABASE_URL)
+            for attr, (name, json_cols) in TABLES.items():
+                setattr(self, attr, PostgresTable(pool, name, json_cols))
         else:
-            self.missions = MemoryTable("missions")
-            self.units = MemoryTable("units")
-            self.vault = MemoryTable("vault")
-            self.events = MemoryTable("events")
+            for attr, (name, _) in TABLES.items():
+                setattr(self, attr, MemoryTable(name))
         self.backend = config.DATA_BACKEND
 
 

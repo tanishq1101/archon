@@ -421,7 +421,7 @@ async def seed_demo_workspace(
             "convention",
             None,
             "# Security & Review Gate Baseline\n\n"
-            "- Load all third-party credentials (`STRIPE_SECRET_KEY`, `OPENROUTER_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) exclusively from environment variables.\n"
+            "- Load all third-party credentials (`STRIPE_SECRET_KEY`, `OPENROUTER_API_KEY`, `DATABASE_URL`) exclusively from environment variables.\n"
             "- Use parameterized SQL queries (`$1`, `:param`, or typed ORM bindings) — zero string concatenation in SQL.\n"
             "- Escape leading `=`, `+`, `-`, `@` characters in user-controlled CSV exports to prevent spreadsheet formula injection.\n"
             "- Every feature unit must ship with at least one authenticated happy-path test and one 401/422 failure-path test.",

@@ -180,7 +180,7 @@ def test_duplicate_mission_vault_export_and_stats_attention(client):
     # Stats returns live runtime info and attention queues
     client.patch(f"/api/units/{u1['id']}", json={"status": "review"}, headers=USER_A)
     stats = client.get("/api/stats", headers=USER_A).json()
-    assert "runtime" in stats and stats["runtime"]["data"] in {"memory", "supabase"}
+    assert "runtime" in stats and stats["runtime"]["data"] in {"memory", "postgres"}
     assert "attention" in stats
     assert any(item["id"] == u1["id"] for item in stats["attention"]["in_review"])
     assert any(item["mission_id"] == dup_id for item in stats["attention"]["ready"])

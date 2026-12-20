@@ -1,5 +1,5 @@
 """Tests run fully in-process: in-memory storage, mock AI, dev auth token.
-No Supabase, Clerk or OpenRouter account is needed."""
+No database, Clerk or OpenRouter account is needed."""
 import os
 import sys
 from pathlib import Path

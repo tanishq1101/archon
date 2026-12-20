@@ -1,9 +1,9 @@
 # Archon: open work
 
 ## Before production
-- [ ] Run `backend/migrations/002_archon_agents.sql` in Supabase (after `001_enable_rls.sql`).
+- [ ] Create the Neon database, set `DATABASE_URL` on Vercel, import the old Supabase rows.
 - [ ] Rotate the keys that were stored in plaintext in `backend/.env` during the GhostBoard era
-      (Supabase service role, Clerk, OpenRouter). Code cannot do this.
+      (Supabase service role, now unused, Clerk, OpenRouter). Code cannot do this.
 - [ ] Set `VITE_CLERK_PUBLISHABLE_KEY` on the frontend deploy. Without it the UI falls back to demo mode,
       which a production backend correctly rejects.
 - [ ] Confirm the Vercel project picks up `framework: vite` and serves `frontend/dist`.

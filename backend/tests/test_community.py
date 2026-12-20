@@ -123,3 +123,36 @@ def test_post_edit_delete_trending_tags_and_unique_covers(client):
     deleted = client.delete(f"/api/community/posts/{created['id']}", headers=USER_A)
     assert deleted.status_code == 200
 
+
+
+def test_community_activity_is_stored_in_the_database(client):
+    """Posts, comments and likes go through the database tables, not module-level lists,
+    so they survive deploys and are shared by every server instance."""
+    import asyncio
+
+    from backend.database import db
+
+    created = client.post(
+        "/api/community/posts",
+        json={
+            "title": "Stored Post Check",
+            "summary": "This post should land in the community_posts table.",
+            "body": "Body text long enough to pass validation.",
+            "tags": ["Storage"],
+        },
+        headers=USER_A,
+    ).json()
+    client.post(f"/api/community/posts/{created['id']}/comments", json={"text": "Stored comment"}, headers=USER_A)
+
+    post = asyncio.run(db.posts.find_one({"id": created["id"]}))
+    assert post is not None and post["title"] == "Stored Post Check"
+    assert asyncio.run(db.comments.count({"post_id": created["id"]})) == 1
+    assert asyncio.run(db.reactions.count({"kind": "like", "target_id": created["id"]})) == 1
+
+    listed = client.get("/api/community/posts", headers=USER_A).json()
+    mine = next(p for p in listed if p["id"] == created["id"])
+    assert mine["likes"] == 1 and mine["liked"] is True and len(mine["comments"]) == 1
+
+    client.delete(f"/api/community/posts/{created['id']}", headers=USER_A)
+    assert asyncio.run(db.posts.find_one({"id": created["id"]})) is None
+    assert asyncio.run(db.comments.count({"post_id": created["id"]})) == 0

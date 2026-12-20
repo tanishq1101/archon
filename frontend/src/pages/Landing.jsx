@@ -1040,7 +1040,7 @@ function ClosingCta() {
           </h2>
           <p className="mx-auto mt-6 max-w-2xl text-[16px] leading-8 text-paper-200/85">
             Open the live Console with three pre-built sample missions ready to inspect, compile your own work graph in
-            seconds, and connect OpenRouter or Supabase whenever you are ready for production scale.
+            seconds, and connect OpenRouter and a Postgres database whenever you are ready for production scale.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3.5">
             <Link

@@ -43,7 +43,7 @@ unit drawer. Units also record `started_at` and `completed_at`, so the drawer sh
 - **Frontend:** Vite 7, React 19, React Router 7, Tailwind CSS 3, Framer Motion, three.js with
   `@react-three/fiber` / `drei` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`). Type is
   Newsreader (display), Plus Jakarta Sans (UI) and JetBrains Mono, loaded from Google Fonts in `index.html`.
-- **Backend:** FastAPI, Supabase (Postgres), Clerk JWT verification (RS256 via JWKS), OpenRouter for model
+- **Backend:** FastAPI, Postgres on Neon (psycopg), Clerk JWT verification (RS256 via JWKS), OpenRouter for model
   calls with fallback models, slowapi rate limiting, structlog.
 
 The 3D scene (an isometric model of a work graph executing, with a review gate at the end) is lazy
@@ -56,7 +56,7 @@ anything live or on the critical path. Units are drawn as strips with a status b
 
 ## Run it locally in two minutes (no accounts needed)
 
-With no Supabase, Clerk or OpenRouter credentials, the backend falls back to in-memory storage and a
+With no database, Clerk or OpenRouter credentials, the backend falls back to in-memory storage and a
 deterministic mock model, and the frontend signs you in as a local demo operator. This only works outside
 production.
 
@@ -87,12 +87,12 @@ do not judge output quality from it.
 | Variable | Purpose |
 | --- | --- |
 | `ENVIRONMENT` | `production` disables demo tokens and requires every credential below. |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Postgres storage. Service-role key stays server-side. |
+| `DATABASE_URL` | Postgres connection string (Neon's pooled URL). Server-side only. |
 | `CLERK_JWKS_URL` | Verifies Clerk session tokens. |
 | `OPENROUTER_API_KEY` | Model access. |
 | `AI_MODEL` | Primary model, default `google/gemini-2.5-flash`. |
 | `AI_FALLBACK_MODELS` | Comma-separated models tried in order when the primary fails. |
-| `DATA_BACKEND` | `supabase` or `memory`. Defaults to `memory` when Supabase is not configured (dev only). |
+| `DATA_BACKEND` | `postgres` or `memory`. Defaults to `memory` when `DATABASE_URL` is not set (dev only). |
 | `AI_PROVIDER` | `openrouter` or `mock`. Defaults to `mock` when no OpenRouter key is set (dev only). |
 | `CORS_ORIGINS` | Comma-separated extra origins. Localhost dev ports are allowed outside production. |
 
@@ -107,23 +107,23 @@ The legacy `REACT_APP_*` names are still read, so an existing deployment keeps w
 
 ### Database
 
-Run both migrations in the Supabase SQL editor, in order:
-
-1. `backend/migrations/001_enable_rls.sql` locks the tables to the service-role key.
-2. `backend/migrations/002_archon_agents.sql` adds the `meta` jsonb column that stores unit keys,
-   dependencies, files, acceptance checks, verify commands, agent routing and review verdicts.
-
-Archon reuses the existing table names so old data survives the upgrade:
+Archon runs on any Postgres 14+; production uses Neon. Set `DATABASE_URL` and deploy: the backend runs
+`backend/db/schema.sql` on first use (every statement is `IF NOT EXISTS`), so a fresh database needs no
+manual step.
 
 | Table | Holds |
 | --- | --- |
-| `ghostboard_projects` | Missions (`ai_blueprint` holds the spec) |
-| `ghostboard_tasks` | Work units (`sprint` is the wave, `priority` the risk, `story_points` the complexity) |
-| `ghostboard_memory_docs` | Context vault documents |
-| `ghostboard_ai_queries` | Activity log |
+| `missions` | Missions (`ai_blueprint` holds the spec, `meta` the settings) |
+| `units` | Work units (`sprint` is the wave, `priority` the risk, `story_points` the complexity, `meta` keys, dependencies, files, checks, agent and review verdict) |
+| `vault_docs` | Context vault documents |
+| `activity` | Activity log |
+| `community_posts`, `community_comments`, `community_blueprints` | What people add to the Community Hub |
+| `community_reactions` | Likes, bookmarks, stars, forks and group joins |
 
-If migration 002 has not run yet, writes still succeed without the `meta` column, but dependencies and
-review verdicts are not persisted.
+The starter Community Hub content lives in `backend/routers/community.py`; only what people add is stored.
+
+To move data from the old Supabase tables, export them to JSON and run
+`python scripts/supabase_export_to_sql.py export.json > import.sql`, then run `import.sql` in Neon's SQL editor.
 
 ---
 
@@ -169,14 +169,14 @@ single-process deploy. On Vercel the frontend and backend run as two services (s
 backend/
   server.py            app, middleware, static frontend
   config.py            env parsing and dev fallbacks
-  database.py          Supabase and in-memory tables behind one async API
+  database.py          Postgres and in-memory tables behind one async API
+  db/schema.sql        tables, created on first use
   graph.py             cycle breaking, waves, critical path
   policy.py            autonomy rules applied to review verdicts
   retrieval.py         BM25-style ranking for the vault
   ai_engine.py         OpenRouter streaming with fallback, plus the mock provider
   prompts.py           spec, decompose, review, ask and AGENTS.md prompts
   routers/             missions, units, vault, ai, stats
-  migrations/          SQL to run in Supabase
   tests/
 frontend/
   src/pages/           Landing, auth, legal, and the app pages

@@ -51,7 +51,7 @@ const PRIVACY_SECTIONS = [
     ],
     bullets: [
       "Local Dev / Demo Store (`DATA_BACKEND=memory`): Runs completely in-process with zero external database calls. All missions, units, and vault documents live in ephemeral server memory and clear automatically when the local process restarts.",
-      "Managed Postgres (`DATA_BACKEND=supabase`): Persists records in Supabase PostgreSQL protected by Row-Level Security (`001_enable_rls.sql`). Every database query is strictly scoped by `user_id` so one workspace can never read, modify, or enumerate another tenant's missions or vault documents.",
+      "Managed Postgres (`DATA_BACKEND=postgres`): Persists records in a managed PostgreSQL database (Neon) that only the Archon backend can reach. Every database query is strictly scoped by `user_id` so one workspace can never read, modify, or enumerate another tenant's missions or vault documents.",
     ],
   },
   {
@@ -94,7 +94,7 @@ const PRIVACY_SECTIONS = [
     ],
     bullets: [
       "Clerk (Authentication & Identity Verification — United States / Global Edge)",
-      "Supabase (Managed PostgreSQL Storage with Row-Level Security — Configurable Region)",
+      "Neon (Managed PostgreSQL Storage — Configurable Region)",
       "OpenRouter (User-Configured LLM API Gateway — Invoked only when `OPENROUTER_API_KEY` is enabled)",
       "Vercel / Cloud Container Host (HTTPS Frontend & FastAPI Stateless Compute)",
     ],
@@ -153,7 +153,7 @@ const TERMS_SECTIONS = [
     title: "Workspace Accounts, Security & Eligibility",
     paragraphs: [
       "You must be at least 18 years old (or the age of legal majority in your jurisdiction) and authorized to bind your organization if registering on behalf of a company or engineering team.",
-      "You are responsible for safeguarding your authentication session, Clerk credentials, and any configured API keys (`OPENROUTER_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). Notify us promptly if you suspect unauthorized access to your workspace.",
+      "You are responsible for safeguarding your authentication session, Clerk credentials, and any configured API keys (`OPENROUTER_API_KEY`, `DATABASE_URL`). Notify us promptly if you suspect unauthorized access to your workspace.",
     ],
   },
   {

@@ -387,7 +387,7 @@ export default function CommandCenter() {
           </span>
           <span className="flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
             <Database className="h-3.5 w-3.5 text-sig-deep" />
-            Storage: <strong className="text-ink">{runtime.data === "supabase" ? "Supabase Postgres (RLS)" : "Local Dev Store"}</strong>
+            Storage: <strong className="text-ink">{runtime.data === "postgres" ? "Postgres (Neon)" : "Local Dev Store"}</strong>
           </span>
           <span className="flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
             <Cpu className="h-3.5 w-3.5 text-sig-deep" />

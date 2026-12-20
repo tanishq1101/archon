@@ -1,4 +1,9 @@
-"""Engineering Community: posts, reusable mission blueprints, and domain working groups."""
+"""Engineering Community: posts, reusable mission blueprints, and domain working groups.
+
+The starter posts, blueprints, groups and fellows below are fixed content in code.
+Everything people add (posts, comments, likes, bookmarks, stars, forks, group joins,
+published blueprints) is stored in the database, so it survives deploys and restarts
+and every server instance sees the same data."""
 from collections import Counter
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -8,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.auth import get_current_user
+from backend.database import db
 
 router = APIRouter(prefix="/community", tags=["Community"])
 
@@ -29,8 +35,6 @@ _POSTS: List[dict] = [
         "author": {"name": "Elena Vance", "role": "Staff Backend Engineer", "handle": "@elena.v", "initials": "EV", "tone": "#14533C"},
         "guild": "Distributed Systems",
         "likes": 148,
-        "liked_by": set(),
-        "bookmarked_by": set(),
         "created_at": "2026-12-16T09:15:00Z",
         "comments": [
             {
@@ -62,8 +66,6 @@ _POSTS: List[dict] = [
         "author": {"name": "Marcus Osei", "role": "Security Engineering Lead", "handle": "@mosei", "initials": "MO", "tone": "#8A6A32"},
         "guild": "Security & Testing",
         "likes": 119,
-        "liked_by": set(),
-        "bookmarked_by": set(),
         "created_at": "2026-12-15T17:40:00Z",
         "comments": [
             {
@@ -87,8 +89,6 @@ _POSTS: List[dict] = [
         "author": {"name": "Amara Patel", "role": "Platform Engineering Lead", "handle": "@amara.p", "initials": "AP", "tone": "#1D3B32"},
         "guild": "Context & Docs",
         "likes": 94,
-        "liked_by": set(),
-        "bookmarked_by": set(),
         "created_at": "2026-12-14T13:10:00Z",
         "comments": [],
     },
@@ -103,8 +103,6 @@ _POSTS: List[dict] = [
         "author": {"name": "Kenji Takahashi", "role": "Infrastructure Engineer", "handle": "@kenji.t", "initials": "KT", "tone": "#2E403B"},
         "guild": "Performance & Cost",
         "likes": 176,
-        "liked_by": set(),
-        "bookmarked_by": set(),
         "created_at": "2026-12-13T08:30:00Z",
         "comments": [
             {
@@ -128,8 +126,6 @@ _POSTS: List[dict] = [
         "author": {"name": "Soren Lindqvist", "role": "Engineering Advisor", "handle": "@soren", "initials": "SL", "tone": "#6E552A"},
         "guild": "Distributed Systems",
         "likes": 82,
-        "liked_by": set(),
-        "bookmarked_by": set(),
         "created_at": "2026-12-11T15:25:00Z",
         "comments": [],
     },
@@ -144,8 +140,6 @@ _POSTS: List[dict] = [
         "author": {"name": "Claire Beaumont", "role": "Staff Frontend Engineer", "handle": "@claire.b", "initials": "CB", "tone": "#1B4332"},
         "guild": "Frontend & UI Systems",
         "likes": 112,
-        "liked_by": set(),
-        "bookmarked_by": set(),
         "created_at": "2026-12-10T11:50:00Z",
         "comments": [],
     },
@@ -167,7 +161,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 9,
         "stars": 342,
         "forks": 89,
-        "starred_by": set(),
         "author": "Elena Vance",
         "verified": True,
     },
@@ -186,7 +179,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 8,
         "stars": 287,
         "forks": 74,
-        "starred_by": set(),
         "author": "Marcus Osei",
         "verified": True,
     },
@@ -205,7 +197,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 10,
         "stars": 231,
         "forks": 63,
-        "starred_by": set(),
         "author": "Kenji Takahashi",
         "verified": True,
     },
@@ -224,7 +215,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 11,
         "stars": 418,
         "forks": 112,
-        "starred_by": set(),
         "author": "Elena Vance",
         "verified": True,
     },
@@ -243,7 +233,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 7,
         "stars": 195,
         "forks": 49,
-        "starred_by": set(),
         "author": "Amara Patel",
         "verified": True,
     },
@@ -262,7 +251,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 9,
         "stars": 264,
         "forks": 81,
-        "starred_by": set(),
         "author": "Claire Beaumont",
         "verified": True,
     },
@@ -281,7 +269,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 8,
         "stars": 178,
         "forks": 44,
-        "starred_by": set(),
         "author": "Soren Lindqvist",
         "verified": True,
     },
@@ -300,7 +287,6 @@ _BLUEPRINTS: List[dict] = [
         "units_count": 7,
         "stars": 309,
         "forks": 92,
-        "starred_by": set(),
         "author": "Marcus Osei",
         "verified": True,
     },
@@ -315,7 +301,6 @@ _GUILDS: List[dict] = [
         "members": 1420,
         "blueprints": 38,
         "lead": "Elena Vance",
-        "joined_by": set(),
         "tags": ["Rust", "Go", "PostgreSQL", "Migrations"],
     },
     {
@@ -326,7 +311,6 @@ _GUILDS: List[dict] = [
         "members": 985,
         "blueprints": 29,
         "lead": "Marcus Osei",
-        "joined_by": set(),
         "tags": ["AppSec", "RLS", "AuthZ", "Testing"],
     },
     {
@@ -337,7 +321,6 @@ _GUILDS: List[dict] = [
         "members": 1160,
         "blueprints": 31,
         "lead": "Amara Patel",
-        "joined_by": set(),
         "tags": ["AGENTS.md", "ADRs", "Retrieval", "Specs"],
     },
     {
@@ -348,7 +331,6 @@ _GUILDS: List[dict] = [
         "members": 760,
         "blueprints": 24,
         "lead": "Soren Lindqvist",
-        "joined_by": set(),
         "tags": ["Ledgers", "Billing", "Stripe", "Audit"],
     },
     {
@@ -359,7 +341,6 @@ _GUILDS: List[dict] = [
         "members": 1290,
         "blueprints": 42,
         "lead": "Claire Beaumont",
-        "joined_by": set(),
         "tags": ["React", "TypeScript", "Accessibility", "Design Systems"],
     },
     {
@@ -370,7 +351,6 @@ _GUILDS: List[dict] = [
         "members": 840,
         "blueprints": 19,
         "lead": "Kenji Takahashi",
-        "joined_by": set(),
         "tags": ["Benchmarks", "Token Cost", "Eval", "Routing"],
     },
 ]
@@ -385,60 +365,135 @@ _FELLOWS: List[dict] = [
 ]
 
 
-def _serialize_post(post: dict, uid: Optional[str] = None) -> dict:
+# ---------------------------------------------------------------------------
+# Stored state: what people add on top of the starter content
+# ---------------------------------------------------------------------------
+
+class Reactions:
+    """Counts and the current user's own marks, loaded once per request."""
+
+    def __init__(self, rows: List[dict], uid: Optional[str]):
+        self.counts = Counter((r["kind"], r["target_id"]) for r in rows)
+        self.mine = {(r["kind"], r["target_id"]) for r in rows if uid and r["user_id"] == uid}
+
+    def n(self, kind: str, target: str) -> int:
+        return self.counts.get((kind, target), 0)
+
+    def has(self, kind: str, target: str) -> bool:
+        return (kind, target) in self.mine
+
+
+async def _reactions(uid: Optional[str]) -> Reactions:
+    rows = await db.reactions.find({}, limit=100_000)
+    return Reactions(rows, uid)
+
+
+def _reaction_id(kind: str, target: str, uid: str) -> str:
+    return f"{kind}:{target}:{uid}"
+
+
+async def _toggle(kind: str, target: str, uid: str) -> None:
+    rid = _reaction_id(kind, target, uid)
+    if await db.reactions.find_one({"id": rid}):
+        await db.reactions.delete({"id": rid})
+    else:
+        await db.reactions.insert(
+            {"id": rid, "kind": kind, "target_id": target, "user_id": uid, "created_at": _now_iso()},
+            ignore_conflict=True,
+        )
+
+
+async def _all_posts() -> List[dict]:
+    """Stored posts first (newest first), then the starter posts."""
+    stored = await db.posts.find({}, order=("created_at", True), limit=1000)
+    return stored + _POSTS
+
+
+async def _find_post(post_id: str) -> Optional[dict]:
+    seed = next((p for p in _POSTS if p["id"] == post_id), None)
+    return seed or await db.posts.find_one({"id": post_id})
+
+
+async def _comments_by_post() -> dict:
+    rows = await db.comments.find({}, order=("created_at", False), limit=100_000)
+    grouped: dict = {}
+    for c in rows:
+        grouped.setdefault(c["post_id"], []).append(
+            {k: c[k] for k in ("id", "author", "role", "initials", "text", "created_at")}
+        )
+    return grouped
+
+
+async def _all_blueprints() -> List[dict]:
+    stored = await db.blueprints.find({}, order=("created_at", True), limit=1000)
+    return stored + _BLUEPRINTS
+
+
+async def _find_blueprint(bp_id: str) -> Optional[dict]:
+    seed = next((b for b in _BLUEPRINTS if b["id"] == bp_id), None)
+    return seed or await db.blueprints.find_one({"id": bp_id})
+
+
+def _serialize_post(post: dict, rx: Reactions, comments: dict, uid: Optional[str] = None) -> dict:
+    pid = post["id"]
     return {
-        "id": post["id"],
+        "id": pid,
         "title": post["title"],
         "summary": post["summary"],
         "body": post["body"],
         "category": post["category"],
-        "tags": post["tags"],
+        "tags": list(post["tags"] or []),
         "cover": post["cover"],
         "author": post["author"],
         "guild": post["guild"],
-        "likes": post["likes"],
-        "liked": bool(uid and uid in post["liked_by"]),
-        "bookmarked": bool(uid and uid in post["bookmarked_by"]),
+        "likes": post.get("likes", 0) + rx.n("like", pid),
+        "liked": rx.has("like", pid),
+        "bookmarked": rx.has("bookmark", pid),
         "is_owner": bool(uid and post.get("author_id") == uid),
-        "comments": post["comments"],
+        "comments": list(post.get("comments") or []) + comments.get(pid, []),
         "created_at": post["created_at"],
     }
 
 
-def _serialize_blueprint(bp: dict, uid: Optional[str] = None) -> dict:
+def _serialize_blueprint(bp: dict, rx: Reactions, uid: Optional[str] = None) -> dict:
+    bid = bp["id"]
     return {
-        "id": bp["id"],
+        "id": bid,
         "title": bp["title"],
         "category": bp["category"],
         "cover": bp["cover"],
         "summary": bp["summary"],
         "intent": bp["intent"],
         "constraints": bp["constraints"],
-        "stack": bp["stack"],
+        "stack": list(bp["stack"] or []),
         "autonomy": bp["autonomy"],
         "budget_tokens": bp["budget_tokens"],
         "waves": bp["waves"],
         "units_count": bp["units_count"],
-        "stars": bp["stars"],
-        "forks": bp["forks"],
-        "starred": bool(uid and uid in bp["starred_by"]),
+        "stars": bp.get("stars", 0) + rx.n("star", bid),
+        "forks": bp.get("forks", 0) + rx.n("fork", bid),
+        "starred": rx.has("star", bid),
         "author": bp["author"],
         "verified": bp["verified"],
     }
 
 
-def _serialize_guild(g: dict, uid: Optional[str] = None) -> dict:
+def _serialize_guild(g: dict, rx: Reactions, uid: Optional[str] = None) -> dict:
     return {
         "id": g["id"],
         "name": g["name"],
         "tagline": g["tagline"],
         "cover": g["cover"],
-        "members": g["members"] + len(g["joined_by"]),
+        "members": g["members"] + rx.n("join", g["id"]),
         "blueprints": g["blueprints"],
         "lead": g["lead"],
-        "joined": bool(uid and uid in g["joined_by"]),
+        "joined": rx.has("join", g["id"]),
         "tags": g["tags"],
     }
+
+
+async def _post_out(post: dict, uid: str) -> dict:
+    return _serialize_post(post, await _reactions(uid), await _comments_by_post(), uid)
 
 
 class CreatePostIn(BaseModel):
@@ -482,18 +537,22 @@ class CreateBlueprintIn(BaseModel):
 @router.get("/overview")
 async def community_overview():
     """Public summary for landing showcase and community previews."""
-    joined_total = sum(len(g["joined_by"]) for g in _GUILDS)
-    tag_counts = Counter(t for p in _POSTS for t in p["tags"])
+    rx = await _reactions(None)
+    comments = await _comments_by_post()
+    posts = await _all_posts()
+    blueprints = await _all_blueprints()
+    joined_total = sum(rx.n("join", g["id"]) for g in _GUILDS)
+    tag_counts = Counter(t for p in posts for t in (p["tags"] or []))
     return {
         "metrics": {
             "builders": 6455 + joined_total,
-            "blueprints": 175 + len(_BLUEPRINTS),
+            "blueprints": 175 + len(blueprints),
             "verified_merges": 42890,
             "active_guilds": len(_GUILDS),
         },
-        "featured_posts": [_serialize_post(p) for p in _POSTS[:4]],
-        "featured_blueprints": [_serialize_blueprint(b) for b in _BLUEPRINTS[:6]],
-        "guilds": [_serialize_guild(g) for g in _GUILDS],
+        "featured_posts": [_serialize_post(p, rx, comments) for p in posts[:4]],
+        "featured_blueprints": [_serialize_blueprint(b, rx) for b in blueprints[:6]],
+        "guilds": [_serialize_guild(g, rx) for g in _GUILDS],
         "fellows": _FELLOWS,
         "trending_tags": [{"tag": k, "count": v} for k, v in tag_counts.most_common(10)],
     }
@@ -506,7 +565,7 @@ async def list_posts(
     current_user=Depends(get_current_user),
 ):
     uid = current_user["id"]
-    items = _POSTS
+    items = await _all_posts()
     if category and category.lower() != "all":
         items = [p for p in items if p["category"].lower() == category.lower()]
     if q:
@@ -515,116 +574,114 @@ async def list_posts(
             p for p in items
             if ql in p["title"].lower() or ql in p["summary"].lower() or any(ql in t.lower() for t in p["tags"])
         ]
-    return [_serialize_post(p, uid) for p in items]
+    rx = await _reactions(uid)
+    comments = await _comments_by_post()
+    return [_serialize_post(p, rx, comments, uid) for p in items]
 
 
 @router.post("/posts", status_code=201)
 async def create_post(payload: CreatePostIn, current_user=Depends(get_current_user)):
+    uid = current_user["id"]
     name = current_user.get("name") or "Operator"
     initials = "".join(part[0] for part in name.split()[:2]).upper() or "OP"
     handle = "@" + name.lower().replace(" ", ".")
     cover = payload.cover if payload.cover.startswith("/images/") else "/images/eng-workspace-terminal.jpg"
     post = {
         "id": f"post-{uuid.uuid4().hex[:8]}",
+        "author_id": uid,
         "title": payload.title.strip(),
         "summary": payload.summary.strip(),
         "body": payload.body.strip(),
         "category": payload.category.strip() or "Architecture",
+        "guild": payload.guild.strip() or "Distributed Systems",
         "tags": [t.strip() for t in payload.tags if t.strip()][:6],
         "cover": cover,
         "author": {"name": name, "role": "Community Member", "handle": handle, "initials": initials, "tone": "#14533C"},
-        "author_id": current_user["id"],
-        "guild": payload.guild.strip() or "Distributed Systems",
-        "likes": 1,
-        "liked_by": {current_user["id"]},
-        "bookmarked_by": set(),
         "created_at": _now_iso(),
-        "comments": [],
     }
-    _POSTS.insert(0, post)
-    return _serialize_post(post, current_user["id"])
+    await db.posts.insert(post)
+    # The author likes their own post, as before.
+    await _toggle("like", post["id"], uid)
+    return await _post_out(post, uid)
 
 
 @router.put("/posts/{post_id}")
 async def update_post(post_id: str, payload: UpdatePostIn, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    uid = current_user["id"]
+    post = await _find_post(post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    if post.get("author_id") != current_user["id"]:
+    if post.get("author_id") != uid:
         raise HTTPException(status_code=403, detail="Only the author can edit this post")
+    patch: dict = {}
     if payload.title is not None:
-        post["title"] = payload.title.strip()
+        patch["title"] = payload.title.strip()
     if payload.summary is not None:
-        post["summary"] = payload.summary.strip()
+        patch["summary"] = payload.summary.strip()
     if payload.body is not None:
-        post["body"] = payload.body.strip()
+        patch["body"] = payload.body.strip()
     if payload.category is not None:
-        post["category"] = payload.category.strip() or post["category"]
+        patch["category"] = payload.category.strip() or post["category"]
     if payload.guild is not None:
-        post["guild"] = payload.guild.strip() or post["guild"]
+        patch["guild"] = payload.guild.strip() or post["guild"]
     if payload.tags is not None:
-        post["tags"] = [t.strip() for t in payload.tags if t.strip()][:6]
+        patch["tags"] = [t.strip() for t in payload.tags if t.strip()][:6]
     if payload.cover is not None and payload.cover.startswith("/images/"):
-        post["cover"] = payload.cover
-    return _serialize_post(post, current_user["id"])
+        patch["cover"] = payload.cover
+    updated = await db.posts.update({"id": post_id, "author_id": uid}, patch) if patch else post
+    return await _post_out(updated or {**post, **patch}, uid)
 
 
 @router.delete("/posts/{post_id}")
 async def delete_post(post_id: str, current_user=Depends(get_current_user)):
-    idx = next((i for i, p in enumerate(_POSTS) if p["id"] == post_id), None)
-    if idx is None:
+    uid = current_user["id"]
+    post = await _find_post(post_id)
+    if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    if _POSTS[idx].get("author_id") != current_user["id"]:
+    if post.get("author_id") != uid:
         raise HTTPException(status_code=403, detail="Only the author can delete this post")
-    _POSTS.pop(idx)
+    await db.posts.delete({"id": post_id, "author_id": uid})
+    await db.comments.delete({"post_id": post_id})
+    await db.reactions.delete({"target_id": post_id})
     return {"deleted": True}
 
 
 @router.post("/posts/{post_id}/like")
 async def toggle_like(post_id: str, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    post = await _find_post(post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    uid = current_user["id"]
-    if uid in post["liked_by"]:
-        post["liked_by"].remove(uid)
-        post["likes"] = max(0, post["likes"] - 1)
-    else:
-        post["liked_by"].add(uid)
-        post["likes"] += 1
-    return _serialize_post(post, uid)
+    await _toggle("like", post_id, current_user["id"])
+    return await _post_out(post, current_user["id"])
 
 
 @router.post("/posts/{post_id}/bookmark")
 async def toggle_bookmark(post_id: str, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    post = await _find_post(post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    uid = current_user["id"]
-    if uid in post["bookmarked_by"]:
-        post["bookmarked_by"].remove(uid)
-    else:
-        post["bookmarked_by"].add(uid)
-    return _serialize_post(post, uid)
+    await _toggle("bookmark", post_id, current_user["id"])
+    return await _post_out(post, current_user["id"])
 
 
 @router.post("/posts/{post_id}/comments", status_code=201)
 async def add_comment(post_id: str, payload: CreateCommentIn, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    post = await _find_post(post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     name = current_user.get("name") or "Operator"
     initials = "".join(part[0] for part in name.split()[:2]).upper() or "OP"
-    comment = {
+    await db.comments.insert({
         "id": f"c-{uuid.uuid4().hex[:8]}",
+        "post_id": post_id,
+        "user_id": current_user["id"],
         "author": name,
         "role": "Community Member",
         "initials": initials,
         "text": payload.text.strip(),
         "created_at": _now_iso(),
-    }
-    post["comments"].append(comment)
-    return _serialize_post(post, current_user["id"])
+    })
+    return await _post_out(post, current_user["id"])
 
 
 @router.get("/blueprints")
@@ -634,7 +691,7 @@ async def list_blueprints(
     current_user=Depends(get_current_user),
 ):
     uid = current_user["id"]
-    items = _BLUEPRINTS
+    items = await _all_blueprints()
     if category and category.lower() != "all":
         items = [b for b in items if b["category"].lower() == category.lower()]
     if q:
@@ -643,7 +700,8 @@ async def list_blueprints(
             b for b in items
             if ql in b["title"].lower() or ql in b["summary"].lower() or any(ql in s.lower() for s in b["stack"])
         ]
-    return [_serialize_blueprint(b, uid) for b in items]
+    rx = await _reactions(uid)
+    return [_serialize_blueprint(b, rx, uid) for b in items]
 
 
 @router.post("/blueprints", status_code=201)
@@ -654,6 +712,7 @@ async def publish_blueprint(payload: CreateBlueprintIn, current_user=Depends(get
     autonomy = payload.autonomy if payload.autonomy in ("supervised", "assisted", "autonomous") else "supervised"
     bp = {
         "id": f"bp-{uuid.uuid4().hex[:8]}",
+        "author_id": uid,
         "title": payload.title.strip(),
         "category": payload.category.strip() or "Distributed Systems",
         "cover": cover,
@@ -665,44 +724,47 @@ async def publish_blueprint(payload: CreateBlueprintIn, current_user=Depends(get
         "budget_tokens": payload.budget_tokens,
         "waves": payload.waves,
         "units_count": payload.units_count,
-        "stars": 1,
-        "forks": 0,
-        "starred_by": {uid},
         "author": name,
         "verified": True,
+        "created_at": _now_iso(),
     }
-    _BLUEPRINTS.insert(0, bp)
-    return _serialize_blueprint(bp, uid)
+    await db.blueprints.insert(bp)
+    # The author stars their own blueprint, as before.
+    await _toggle("star", bp["id"], uid)
+    return _serialize_blueprint(bp, await _reactions(uid), uid)
 
 
 @router.post("/blueprints/{bp_id}/star")
 async def toggle_star_blueprint(bp_id: str, current_user=Depends(get_current_user)):
-    bp = next((b for b in _BLUEPRINTS if b["id"] == bp_id), None)
+    bp = await _find_blueprint(bp_id)
     if not bp:
         raise HTTPException(status_code=404, detail="Blueprint not found")
     uid = current_user["id"]
-    if uid in bp["starred_by"]:
-        bp["starred_by"].remove(uid)
-        bp["stars"] = max(0, bp["stars"] - 1)
-    else:
-        bp["starred_by"].add(uid)
-        bp["stars"] += 1
-    return _serialize_blueprint(bp, uid)
+    await _toggle("star", bp_id, uid)
+    return _serialize_blueprint(bp, await _reactions(uid), uid)
 
 
 @router.post("/blueprints/{bp_id}/fork")
 async def fork_blueprint(bp_id: str, current_user=Depends(get_current_user)):
-    bp = next((b for b in _BLUEPRINTS if b["id"] == bp_id), None)
+    bp = await _find_blueprint(bp_id)
     if not bp:
         raise HTTPException(status_code=404, detail="Blueprint not found")
-    bp["forks"] += 1
+    uid = current_user["id"]
+    # Every fork counts, so each one gets its own row.
+    await db.reactions.insert({
+        "id": f"fork:{bp_id}:{uid}:{uuid.uuid4().hex[:8]}",
+        "kind": "fork",
+        "target_id": bp_id,
+        "user_id": uid,
+        "created_at": _now_iso(),
+    })
     return {
-        "blueprint": _serialize_blueprint(bp, current_user["id"]),
+        "blueprint": _serialize_blueprint(bp, await _reactions(uid), uid),
         "mission_draft": {
             "title": bp["title"],
             "intent": bp["intent"],
             "constraints": bp["constraints"],
-            "stack": bp["stack"],
+            "stack": list(bp["stack"] or []),
             "autonomy": bp["autonomy"],
             "budget_tokens": bp["budget_tokens"],
         },
@@ -712,8 +774,9 @@ async def fork_blueprint(bp_id: str, current_user=Depends(get_current_user)):
 @router.get("/guilds")
 async def list_guilds(current_user=Depends(get_current_user)):
     uid = current_user["id"]
+    rx = await _reactions(uid)
     return {
-        "guilds": [_serialize_guild(g, uid) for g in _GUILDS],
+        "guilds": [_serialize_guild(g, rx, uid) for g in _GUILDS],
         "fellows": _FELLOWS,
     }
 
@@ -724,22 +787,24 @@ async def get_guild_detail(guild_id: str, current_user=Depends(get_current_user)
     g = next((x for x in _GUILDS if x["id"] == guild_id), None)
     if not g:
         raise HTTPException(status_code=404, detail="Group not found")
+    rx = await _reactions(uid)
+    comments = await _comments_by_post()
     tokens = {t.lower() for t in g["tags"]} | {w.lower() for w in g["name"].split() if len(w) > 3}
     posts = [
-        _serialize_post(p, uid)
-        for p in _POSTS
+        _serialize_post(p, rx, comments, uid)
+        for p in await _all_posts()
         if p["guild"].lower() in g["name"].lower()
         or g["lead"] == p["author"].get("name")
         or any(t.lower() in tokens for t in p["tags"])
     ]
     blueprints = [
-        _serialize_blueprint(b, uid)
-        for b in _BLUEPRINTS
+        _serialize_blueprint(b, rx, uid)
+        for b in await _all_blueprints()
         if b["author"] == g["lead"] or any(t.lower() in tokens for t in b["stack"])
     ]
     lead_fellow = next((f for f in _FELLOWS if f["name"] == g["lead"]), None)
     return {
-        "guild": _serialize_guild(g, uid),
+        "guild": _serialize_guild(g, rx, uid),
         "lead_fellow": lead_fellow,
         "posts": posts[:6],
         "blueprints": blueprints[:6],
@@ -752,8 +817,5 @@ async def toggle_guild(guild_id: str, current_user=Depends(get_current_user)):
     if not g:
         raise HTTPException(status_code=404, detail="Group not found")
     uid = current_user["id"]
-    if uid in g["joined_by"]:
-        g["joined_by"].remove(uid)
-    else:
-        g["joined_by"].add(uid)
-    return _serialize_guild(g, uid)
+    await _toggle("join", guild_id, uid)
+    return _serialize_guild(g, await _reactions(uid), uid)
