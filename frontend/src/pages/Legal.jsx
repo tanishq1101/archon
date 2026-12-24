@@ -24,8 +24,8 @@ const PRIVACY_SECTIONS = [
     num: "01",
     title: "Scope & Control-Plane Architecture",
     paragraphs: [
-      "This Privacy Policy explains how Archon (\"Archon\", \"we\", \"our\", or \"the Platform\") collects, processes, stores, and protects information when you browse our website, operate the Archon Console, query APIs, or participate in the Engineering Collective.",
-      "Archon operates strictly as a planning, specification, and diff-verification control plane. Your source code repositories and coding agent CLIs (such as Claude Code, Codex CLI, Cursor, Gemini CLI, or Aider) continue executing locally on your own workstation or CI runner. Archon never clones or accesses your private Git repositories directly unless you explicitly paste a specification, vault document, or unified diff into the Console.",
+      "This Privacy Policy explains how Meridian (\"Meridian\", \"we\", \"our\", or \"the Platform\") collects, processes, stores, and protects information when you browse our website, operate the Meridian Console, query APIs, or participate in the Engineering Collective.",
+      "Meridian operates strictly as a planning, specification, and diff-verification control plane. Your source code repositories and coding agent CLIs (such as Claude Code, Codex CLI, Cursor, Gemini CLI, or Aider) continue executing locally on your own workstation or CI runner. Meridian never clones or accesses your private Git repositories directly unless you explicitly paste a specification, vault document, or unified diff into the Console.",
     ],
   },
   {
@@ -36,9 +36,9 @@ const PRIVACY_SECTIONS = [
       "We minimize data collection strictly to the engineering artifacts you create and the credentials required to authenticate your workspace:",
     ],
     bullets: [
-      "Account & Identity Metadata: When Clerk authentication is enabled, we verify your user ID (`sub`), display name, primary email address, and profile avatar URL via RS256 JSON Web Key Sets (JWKS). Passwords and MFA secrets are handled exclusively by Clerk and never touch Archon servers.",
+      "Account & Identity Metadata: When Clerk authentication is enabled, we verify your user ID (`sub`), display name, primary email address, and profile avatar URL via RS256 JSON Web Key Sets (JWKS). Passwords and MFA secrets are handled exclusively by Clerk and never touch Meridian servers.",
       "Workspace Engineering Artifacts: Mission intents, compiled Specification Charters, decomposed Work Graph units (titles, file globs, dependency edges, token estimates, status), Context Vault records (ADRs, API contracts, runbooks, compiled `AGENTS.md` files), and Review Gate verdict summaries.",
-      "Submitted Code Diffs: Unified `git diff` payloads or code snippets submitted to `/api/ai/review` are processed transiently to compute verification verdicts. Archon stores only the resulting verdict metadata (`PASS`, `NEEDS CHANGES`, `FAIL`, timestamp, and summary line) on the associated work unit—not raw full-repository source trees.",
+      "Submitted Code Diffs: Unified `git diff` payloads or code snippets submitted to `/api/ai/review` are processed transiently to compute verification verdicts. Meridian stores only the resulting verdict metadata (`PASS`, `NEEDS CHANGES`, `FAIL`, timestamp, and summary line) on the associated work unit—not raw full-repository source trees.",
       "Operational Telemetry: Structured server logs (`request_id`, HTTP method, route path, status code, latency in seconds, and authenticated `user_id`) for rate limiting, abuse prevention, and debugging. We do not log request bodies, bearer tokens, or API keys.",
     ],
   },
@@ -47,10 +47,10 @@ const PRIVACY_SECTIONS = [
     num: "03",
     title: "Local Demo Mode vs. Cloud Persistence",
     paragraphs: [
-      "Archon supports two clear storage modes, visible at all times in the Command Center status bar:",
+      "Meridian supports two clear storage modes, visible at all times in the Command Center status bar:",
     ],
     bullets: [
-      "Local Dev / Demo Store (`DATA_BACKEND=memory`): Runs completely in-process with zero external database calls. All missions, units, and vault documents live in ephemeral server memory and clear automatically when the local process restarts.",
+      "Local Persistent SQLite (`DATA_BACKEND=sqlite`): Default outside production. Stores your missions, units, vault documents, and community activity locally in `backend/.data/meridian.db` with zero external database setup (`DATA_BACKEND=memory` is used for ephemeral test runs).",
       "Managed Postgres (`DATA_BACKEND=supabase`): Persists records in Supabase PostgreSQL protected by Row-Level Security (`001_enable_rls.sql`). Every database query is strictly scoped by `user_id` so one workspace can never read, modify, or enumerate another tenant's missions or vault documents.",
     ],
   },
@@ -59,12 +59,12 @@ const PRIVACY_SECTIONS = [
     num: "04",
     title: "AI Model Routing & Zero-Training Guarantee (BYOK)",
     paragraphs: [
-      "Archon never trains, fine-tunes, or sells foundation models on your mission specifications, Context Vault ADRs, or submitted code diffs.",
+      "Meridian never trains, fine-tunes, or sells foundation models on your mission specifications, Context Vault ADRs, or submitted code diffs.",
     ],
     bullets: [
       "Deterministic Local Engine (`AI_PROVIDER=mock`): Executes 100% locally in Python with zero outbound network calls—ideal for air-gapped evaluation, automated tests, and offline planning.",
       "Bring-Your-Own-Key OpenRouter (`AI_PROVIDER=openrouter`): When configured with your `OPENROUTER_API_KEY`, prompts and diffs are transmitted over TLS 1.3 directly to OpenRouter (`https://openrouter.ai/api/v1/chat/completions`) using your configured primary and fallback models.",
-      "Credential Hygiene Best Practice: Even with strict transport encryption, you should sanitize live production secrets (`sk_live_*`, database passwords, private PEM keys) before pasting diffs into any model-backed review workflow. Archon's deterministic pre-scanner actively flags accidental secret strings.",
+      "Credential Hygiene Best Practice: Even with strict transport encryption, you should sanitize live production secrets (`sk_live_*`, database passwords, private PEM keys) before pasting diffs into any model-backed review workflow. Meridian's deterministic pre-scanner actively flags accidental secret strings.",
     ],
   },
   {
@@ -72,7 +72,7 @@ const PRIVACY_SECTIONS = [
     num: "05",
     title: "Authentication, Cookies & Zero Ad Tracking",
     paragraphs: [
-      "Archon does not use third-party advertising cookies, behavioral fingerprinting scripts, cross-site tracking pixels, or analytics brokers.",
+      "Meridian does not use third-party advertising cookies, behavioral fingerprinting scripts, cross-site tracking pixels, or analytics brokers.",
       "Session tokens are minted per request via Clerk (or kept in browser memory during local demo mode) and attached via standard `Authorization: Bearer` headers. Functional browser storage (`localStorage` / `sessionStorage`) is used solely for session continuity and UI preferences.",
     ],
   },
@@ -90,7 +90,7 @@ const PRIVACY_SECTIONS = [
     num: "07",
     title: "Infrastructure Subprocessors",
     paragraphs: [
-      "In production cloud deployments, Archon relies on a minimal, auditable set of infrastructure providers:",
+      "In production cloud deployments, Meridian relies on a minimal, auditable set of infrastructure providers:",
     ],
     bullets: [
       "Clerk (Authentication & Identity Verification — United States / Global Edge)",
@@ -132,7 +132,7 @@ const PRIVACY_SECTIONS = [
     title: "Policy Updates & Privacy Contact",
     paragraphs: [
       "Material changes to this Privacy Policy will be reflected on this page with an updated effective date and revision stamp prior to taking effect.",
-      "For privacy requests, Data Processing Addendum (DPA) inquiries, or security vulnerability disclosures, contact our Data Protection & Governance Desk at privacy@archon.engineering or open a governance issue on our official GitHub repository.",
+      "For privacy requests, Data Processing Addendum (DPA) inquiries, or security vulnerability disclosures, contact our Data Protection & Governance Desk at privacy@meridian.engineering or open a governance issue on our official GitHub repository.",
     ],
   },
 ];
@@ -143,8 +143,8 @@ const TERMS_SECTIONS = [
     num: "01",
     title: "Acceptance of Terms & Platform Mandate",
     paragraphs: [
-      "These Terms and Conditions (\"Terms\") govern your access to and use of the Archon web application, Console, REST/SSE APIs, documentation, and Engineering Collective (\"the Service\"). By accessing or using Archon, you agree to be bound by these Terms.",
-      "Archon provides software engineering teams with specification compilation, Directed Acyclic Graph (DAG) task decomposition, Context Vault retrieval, `AGENTS.md` generation, and automated code diff review gating.",
+      "These Terms and Conditions (\"Terms\") govern your access to and use of the Meridian web application, Console, REST/SSE APIs, documentation, and Engineering Collective (\"the Service\"). By accessing or using Meridian, you agree to be bound by these Terms.",
+      "Meridian provides software engineering teams with specification compilation, Directed Acyclic Graph (DAG) task decomposition, Context Vault retrieval, `AGENTS.md` generation, and automated code diff review gating.",
     ],
   },
   {
@@ -161,12 +161,12 @@ const TERMS_SECTIONS = [
     num: "03",
     title: "Intellectual Property & 100% Customer Code Ownership",
     paragraphs: [
-      "You own what you build. As between you and Archon:",
+      "You own what you build. As between you and Meridian:",
     ],
     bullets: [
       "Your Inputs & Outputs: You retain 100% right, title, and ownership in all mission intents, constraints, Context Vault ADRs, API contracts, runbooks, compiled Specification Charters, generated `AGENTS.md` files, work unit briefs, and submitted code diffs.",
-      "Limited Operational License: You grant Archon a strictly limited, non-exclusive license to host, index, and transmit your workspace inputs solely as required to render the Console features you invoke.",
-      "Platform IP: Archon retains ownership of the underlying platform user interface, 3D visualization engine, DAG scheduling algorithms, deterministic diff scanner, and brand trademarks.",
+      "Limited Operational License: You grant Meridian a strictly limited, non-exclusive license to host, index, and transmit your workspace inputs solely as required to render the Console features you invoke.",
+      "Platform IP: Meridian retains ownership of the underlying platform user interface, 3D visualization engine, DAG scheduling algorithms, deterministic diff scanner, and brand trademarks.",
     ],
   },
   {
@@ -174,10 +174,10 @@ const TERMS_SECTIONS = [
     num: "04",
     title: "Acceptable Use & Autonomous Agent Governance",
     paragraphs: [
-      "You agree to use Archon responsibly and in compliance with applicable laws. You must not:",
+      "You agree to use Meridian responsibly and in compliance with applicable laws. You must not:",
     ],
     bullets: [
-      "Use Archon to plan, orchestrate, or verify malware, unauthorized intrusion tooling, denial-of-service attacks, credential harvesting, or unlawful surveillance software.",
+      "Use Meridian to plan, orchestrate, or verify malware, unauthorized intrusion tooling, denial-of-service attacks, credential harvesting, or unlawful surveillance software.",
       "Attempt to bypass tenant isolation, probe other users' mission IDs, scrape non-public endpoints, or circumvent API rate limiters (`slowapi` quotas).",
       "Publish real third-party secrets, private customer PII, or infringing proprietary source code into the public Community Hub or Blueprints Library.",
       "Delegate production deployments under `Autonomous` merge governance without maintaining appropriate CI test suites, branch protections, and rollback runbooks.",
@@ -188,7 +188,7 @@ const TERMS_SECTIONS = [
     num: "05",
     title: "Automated Review Gate & Verification Disclaimer",
     paragraphs: [
-      "Archon's Review Gate combines deterministic heuristic checks (for hardcoded credentials, raw SQL concatenation, swallowed exceptions, debug output, out-of-scope file edits, and missing tests) with optional LLM semantic evaluation.",
+      "Meridian's Review Gate combines deterministic heuristic checks (for hardcoded credentials, raw SQL concatenation, swallowed exceptions, debug output, out-of-scope file edits, and missing tests) with optional LLM semantic evaluation.",
       "IMPORTANT ENGINEERING NOTICE: A `VERDICT: PASS` stamp indicates that no automated rule violations were detected against the supplied criteria and diff excerpt—it is NOT a formal security certification, legal compliance audit, or guarantee of bug-free execution. Human engineering principals remain responsible for final code review, automated test execution, dependency auditing, and production release approval.",
     ],
   },
@@ -197,8 +197,8 @@ const TERMS_SECTIONS = [
     num: "06",
     title: "Bring-Your-Own-Key (BYOK) & Third-Party AI Terms",
     paragraphs: [
-      "When operating Archon with your own `OPENROUTER_API_KEY` or external model endpoints, your model usage is additionally subject to OpenRouter's and the selected model provider's terms of service and usage billing.",
-      "Token budgets displayed on Archon missions and work units (`est_tokens` and `actual_tokens`) are engineering planning estimates to help bound context size and cost; actual billed token counts are determined by your upstream model provider's tokenizer.",
+      "When operating Meridian with your own `OPENROUTER_API_KEY` or external model endpoints, your model usage is additionally subject to OpenRouter's and the selected model provider's terms of service and usage billing.",
+      "Token budgets displayed on Meridian missions and work units (`est_tokens` and `actual_tokens`) are engineering planning estimates to help bound context size and cost; actual billed token counts are determined by your upstream model provider's tokenizer.",
     ],
   },
   {
@@ -206,11 +206,11 @@ const TERMS_SECTIONS = [
     num: "07",
     title: "Community Hub & Shared Blueprints License",
     paragraphs: [
-      "When you voluntarily publish an Engineering Post or Agent Blueprint to the Archon Collective:",
+      "When you voluntarily publish an Engineering Post or Agent Blueprint to the Meridian Collective:",
     ],
     bullets: [
       "You represent that you have the right to share the template or write-up and that it contains no confidential employer secrets or third-party credentials.",
-      "You grant Archon and fellow platform users a non-exclusive, worldwide, royalty-free license to read, star, fork, clone, and adapt published Blueprints into their own missions.",
+      "You grant Meridian and fellow platform users a non-exclusive, worldwide, royalty-free license to read, star, fork, clone, and adapt published Blueprints into their own missions.",
       "You may edit or delete your own published Community Posts directly from the Console at any time.",
     ],
   },
@@ -229,7 +229,7 @@ const TERMS_SECTIONS = [
     title: "Warranty Disclaimer & Limitation of Liability",
     paragraphs: [
       "THE SERVICE IS PROVIDED \"AS IS\" AND \"AS AVAILABLE\" WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.",
-      "TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, ARCHON AND ITS CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR EXEMPLARY DAMAGES—INCLUDING PRODUCTION DOWNTIME, DATA LOSS, MERGED AGENT DEFECTS, OR UPSTREAM API CHARGES—ARISING FROM YOUR USE OF THE SERVICE.",
+      "TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, MERIDIAN AND ITS CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR EXEMPLARY DAMAGES—INCLUDING PRODUCTION DOWNTIME, DATA LOSS, MERGED AGENT DEFECTS, OR UPSTREAM API CHARGES—ARISING FROM YOUR USE OF THE SERVICE.",
     ],
   },
   {
@@ -237,14 +237,14 @@ const TERMS_SECTIONS = [
     num: "10",
     title: "Termination, Data Portability & Governing Law",
     paragraphs: [
-      "You may stop using Archon at any time and export all missions and Context Vault records in standard Markdown format prior to deleting your workspace.",
-      "We reserve the right to suspend accounts that materially violate Section 04 (Acceptable Use) or threaten platform security. If any provision of these Terms is held unenforceable, the remaining provisions remain in full force. For legal notices or enterprise terms inquiries, contact legal@archon.engineering.",
+      "You may stop using Meridian at any time and export all missions and Context Vault records in standard Markdown format prior to deleting your workspace.",
+      "We reserve the right to suspend accounts that materially violate Section 04 (Acceptable Use) or threaten platform security. If any provision of these Terms is held unenforceable, the remaining provisions remain in full force. For legal notices or enterprise terms inquiries, contact legal@meridian.engineering.",
     ],
   },
 ];
 
 function sectionsToMarkdown(title, updated, sections) {
-  const out = [`# Archon · ${title}`, `Effective: ${updated}`, ""];
+  const out = [`# Meridian · ${title}`, `Effective: ${updated}`, ""];
   sections.forEach((s) => {
     out.push(`## ${s.num}. ${s.title}`, "");
     s.paragraphs.forEach((p) => out.push(p, ""));
@@ -270,7 +270,7 @@ export default function Legal({ kind }) {
 
   const handleDownload = () => {
     const md = sectionsToMarkdown(docTitle, effectiveDate, sections);
-    download(isPrivacy ? "archon-privacy-policy.md" : "archon-terms-and-conditions.md", md);
+    download(isPrivacy ? "meridian-privacy-policy.md" : "meridian-terms-and-conditions.md", md);
     toast.success(`Downloaded ${docTitle}`);
   };
 
@@ -285,7 +285,7 @@ export default function Legal({ kind }) {
             to="/"
             className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-3 transition-colors hover:text-ink"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Return to Archon
+            <ArrowLeft className="h-3.5 w-3.5" /> Return to Meridian
           </Link>
 
           <div className="inline-flex rounded-full border border-line-strong bg-paper-50 p-1 shadow-sm" role="tablist">
@@ -326,7 +326,7 @@ export default function Legal({ kind }) {
             <h1 className="display text-[40px] text-ink sm:text-[54px]">{docTitle}</h1>
             <p className="mt-3 max-w-2xl text-[15.5px] leading-7 text-ink-2">
               {isPrivacy
-                ? "Clear, verifiable commitments governing how Archon handles workspace missions, Context Vault records, code diffs, and Bring-Your-Own-Key model routing."
+                ? "Clear, verifiable commitments governing how Meridian handles workspace missions, Context Vault records, code diffs, and Bring-Your-Own-Key model routing."
                 : "Transparent operational terms covering 100% customer code ownership, multi-agent autonomy governance, Review Gate verification, and Community Blueprint sharing."}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-wider text-ink-3">
@@ -355,7 +355,7 @@ export default function Legal({ kind }) {
             [
               ShieldCheck,
               "Zero Model Training",
-              "Archon never trains AI models on your private specifications, Context Vault ADRs, or repository diffs.",
+              "Meridian never trains AI models on your private specifications, Context Vault ADRs, or repository diffs.",
             ],
             [
               FileCheck2,
@@ -444,7 +444,7 @@ export default function Legal({ kind }) {
             <div className="flex flex-col justify-between gap-4 bg-paper-100/70 p-6 sm:flex-row sm:items-center sm:px-9">
               <div>
                 <div className="text-[14.5px] font-semibold text-ink">
-                  Ready to inspect Archon&apos;s workspace controls firsthand?
+                  Ready to inspect Meridian&apos;s workspace controls firsthand?
                 </div>
                 <p className="text-[13px] text-ink-3">
                   Export or delete missions anytime from the Console, or review the companion{" "}

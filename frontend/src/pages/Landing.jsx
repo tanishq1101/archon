@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -28,6 +28,7 @@ import { useModal } from "@/hooks/useModal";
 import MarketingNav from "@/components/layout/MarketingNav";
 import Footer from "@/components/layout/Footer";
 import HeroScrollShowcase from "@/components/landing/HeroScrollShowcase";
+import LiveWalkthrough from "@/components/landing/LiveWalkthrough";
 import VideoShowcase from "@/components/common/VideoShowcase";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/common/Motion";
 import { useAuth } from "@/context/AuthContext";
@@ -48,7 +49,7 @@ const USE_CASES = [
     tag: "Use Case 01 · Parallel Feature Delivery",
     title: "Split Full-Stack Features Across Multiple Agents",
     problem: "Running 3 agents on one feature without strict file boundaries causes colliding edits and broken shared types.",
-    solution: "Archon locks shared OpenAPI/Zod contracts in Wave 1, then dispatches backend, UI, and test units in parallel waves with 0% path overlap.",
+    solution: "Meridian locks shared OpenAPI/Zod contracts in Wave 1, then dispatches backend, UI, and test units in parallel waves with 0% path overlap.",
     outcome: "-48% token spend · 0 merge conflicts",
   },
   {
@@ -78,16 +79,16 @@ const USE_CASES = [
 ];
 
 const GOVERNANCE_SPECS = [
-  ["Execution Model", "Archon is the planning, dispatch, and verification control plane. Your coding agents continue running locally in your own terminal or IDE."],
+  ["Execution Model", "Meridian is the planning, dispatch, and verification control plane. Your coding agents continue running locally in your own terminal or IDE."],
   ["Universal Agent Support", "Generates clean markdown briefs and CLI invocations tailored for Claude Code, Codex CLI, Cursor Composer, Copilot, Gemini CLI, and Aider."],
-  ["Zero-Key Local Mode + BYOK", "Runs out of the box with a domain-aware deterministic engine—connect your OpenRouter API key anytime for live frontier LLM routing."],
+  ["Persistent Local SQLite + BYOK", "Runs out of the box with local SQLite persistence and a domain-aware deterministic engine—connect OpenRouter & Supabase anytime for production scale."],
   ["Strict Tenant Isolation", "Every mission, DAG unit, Context Vault record, and Review Gate verdict is isolated per authenticated workspace via Postgres RLS."],
   ["Upfront Token Governance", "Each work unit carries an estimated token budget and tracks actual spend against your mission cap in real time."],
   ["Zero Model Training", "Private specifications, Context Vault ADRs, and repository diffs are never used to train models. Export or delete everything in one click."],
 ];
 
 const FALLBACK_OVERVIEW = {
-  metrics: { builders: 6455, blueprints: 183, verified_merges: 42890, active_guilds: 6 },
+  metrics: { builders: 1354, blueprints: 8, posts: 6, verified_merges: 247, active_guilds: 6 },
   featured_posts: [
     {
       id: "post-01",
@@ -96,7 +97,7 @@ const FALLBACK_OVERVIEW = {
       category: "Architecture",
       cover: "/images/eng-workspace-terminal.jpg",
       author: { name: "Elena Vance", role: "Staff Backend Engineer", initials: "EV" },
-      likes: 148,
+      likes: 48,
       comments: [{}, {}],
     },
     {
@@ -106,7 +107,7 @@ const FALLBACK_OVERVIEW = {
       category: "Security",
       cover: "/images/study-horology-gears.jpg",
       author: { name: "Marcus Osei", role: "Security Engineering Lead", initials: "MO" },
-      likes: 119,
+      likes: 39,
       comments: [{}],
     },
     {
@@ -116,104 +117,27 @@ const FALLBACK_OVERVIEW = {
       category: "Benchmarks",
       cover: "/images/study-prism-refraction.jpg",
       author: { name: "Kenji Takahashi", role: "Infrastructure Engineer", initials: "KT" },
-      likes: 176,
+      likes: 62,
       comments: [{}],
     },
   ],
   featured_blueprints: [
-    { id: "bp-01", title: "Multi-Tenant Double-Entry Billing Ledger", category: "Financial Systems", cover: "/images/blueprint-ledger.jpg", waves: 4, units_count: 9, stars: 342, forks: 89, stack: ["TypeScript", "PostgreSQL", "FastAPI"] },
-    { id: "bp-02", title: "Enterprise SAML 2.0 & SCIM Directory Sync", category: "Security & Auth", cover: "/images/blueprint-security.jpg", waves: 3, units_count: 8, stars: 287, forks: 74, stack: ["Next.js", "PostgreSQL", "Clerk"] },
-    { id: "bp-03", title: "On-Call Incident Timeline & Shift Handoff", category: "Infrastructure", cover: "/images/compute-sanctuary.jpg", waves: 3, units_count: 10, stars: 231, forks: 63, stack: ["Python", "FastAPI", "React"] },
-    { id: "bp-04", title: "Event Streaming & Dead-Letter Replay Pipeline", category: "Distributed Systems", cover: "/images/blueprint-distributed.jpg", waves: 4, units_count: 11, stars: 418, forks: 112, stack: ["Go", "PostgreSQL", "Redis"] },
-    { id: "bp-05", title: "Internal Knowledge Search & Citation Workbench", category: "Search & AI", cover: "/images/blueprint-knowledge.jpg", waves: 3, units_count: 7, stars: 195, forks: 49, stack: ["Python", "React", "Supabase"] },
-    { id: "bp-06", title: "Design Token & Accessible Component Migration", category: "Frontend Systems", cover: "/images/blueprint-swarm.jpg", waves: 4, units_count: 9, stars: 264, forks: 81, stack: ["React", "Vite", "TypeScript"] },
+    { id: "bp-01", title: "Multi-Tenant Double-Entry Billing Ledger", category: "Financial Systems", cover: "/images/blueprint-ledger.jpg", waves: 4, units_count: 9, stars: 142, forks: 38, stack: ["TypeScript", "PostgreSQL", "FastAPI"] },
+    { id: "bp-02", title: "Enterprise SAML 2.0 & SCIM Directory Sync", category: "Security & Auth", cover: "/images/blueprint-security.jpg", waves: 3, units_count: 8, stars: 118, forks: 29, stack: ["Next.js", "PostgreSQL", "Clerk"] },
+    { id: "bp-03", title: "On-Call Incident Timeline & Shift Handoff", category: "Infrastructure", cover: "/images/compute-sanctuary.jpg", waves: 3, units_count: 10, stars: 96, forks: 24, stack: ["Python", "FastAPI", "React"] },
+    { id: "bp-04", title: "Event Streaming & Dead-Letter Replay Pipeline", category: "Distributed Systems", cover: "/images/blueprint-distributed.jpg", waves: 4, units_count: 11, stars: 164, forks: 47, stack: ["Go", "PostgreSQL", "Redis"] },
+    { id: "bp-05", title: "Internal Knowledge Search & Citation Workbench", category: "Search & AI", cover: "/images/blueprint-knowledge.jpg", waves: 3, units_count: 7, stars: 89, forks: 21, stack: ["Python", "React", "Supabase"] },
+    { id: "bp-06", title: "Design Token & Accessible Component Migration", category: "Frontend Systems", cover: "/images/blueprint-swarm.jpg", waves: 4, units_count: 9, stars: 112, forks: 33, stack: ["React", "Vite", "TypeScript"] },
   ],
   guilds: [
-    { id: "guild-systems", name: "Distributed Systems", members: 1420, blueprints: 38, cover: "/images/study-node-display.jpg", lead: "Elena Vance" },
-    { id: "guild-verification", name: "Security & Testing", members: 985, blueprints: 29, cover: "/images/study-brass-caliper.jpg", lead: "Marcus Osei" },
-    { id: "guild-context", name: "Context & Docs", members: 1160, blueprints: 31, cover: "/images/study-walnut-library.jpg", lead: "Amara Patel" },
-    { id: "guild-capital", name: "Financial & Billing Systems", members: 760, blueprints: 24, cover: "/images/study-bronze-inlay.jpg", lead: "Soren Lindqvist" },
-    { id: "guild-craft", name: "Frontend & UI Systems", members: 1290, blueprints: 42, cover: "/images/glass-pavilion.jpg", lead: "Claire Beaumont" },
-    { id: "guild-economics", name: "Performance & Cost", members: 840, blueprints: 19, cover: "/images/study-fluted-glass.jpg", lead: "Kenji Takahashi" },
+    { id: "guild-systems", name: "Distributed Systems", members: 284, blueprints: 14, cover: "/images/study-node-display.jpg", lead: "Elena Vance" },
+    { id: "guild-verification", name: "Security & Testing", members: 218, blueprints: 11, cover: "/images/study-brass-caliper.jpg", lead: "Marcus Osei" },
+    { id: "guild-context", name: "Context & Docs", members: 245, blueprints: 12, cover: "/images/study-walnut-library.jpg", lead: "Amara Patel" },
+    { id: "guild-capital", name: "Financial & Billing Systems", members: 162, blueprints: 9, cover: "/images/study-bronze-inlay.jpg", lead: "Soren Lindqvist" },
+    { id: "guild-craft", name: "Frontend & UI Systems", members: 261, blueprints: 16, cover: "/images/glass-pavilion.jpg", lead: "Claire Beaumont" },
+    { id: "guild-economics", name: "Performance & Cost", members: 184, blueprints: 8, cover: "/images/study-fluted-glass.jpg", lead: "Kenji Takahashi" },
   ],
 };
-
-/**
- * Full-screen edge-to-edge silent autoplay video section immediately below the Hero.
- * Automatically plays continuously in a loop with zero audio and zero pause controls.
- */
-function FullScreenWalkthroughSection() {
-  const sectionRef = useRef(null);
-  const videoRef = useRef(null);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    const el = videoRef.current;
-    if (!section || !el) return undefined;
-
-    let visible = true;
-    const forcePlay = () => {
-      el.muted = true;
-      el.defaultMuted = true;
-      if (visible && el.paused) {
-        el.play().catch(() => {});
-      }
-    };
-
-    forcePlay();
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry.isIntersecting;
-        if (visible) {
-          forcePlay();
-        } else if (!el.paused) {
-          el.pause();
-        }
-      },
-      { threshold: 0.05 },
-    );
-    io.observe(section);
-    el.addEventListener("pause", forcePlay);
-    el.addEventListener("loadeddata", forcePlay);
-
-    return () => {
-      io.disconnect();
-      el.removeEventListener("pause", forcePlay);
-      el.removeEventListener("loadeddata", forcePlay);
-    };
-  }, []);
-
-  return (
-    <section
-      id="walkthrough-film"
-      ref={sectionRef}
-      aria-label="Full-screen live product walkthrough video"
-      className="relative h-[100svh] min-h-[560px] w-full overflow-hidden border-y border-white/10 bg-forest-deep select-none"
-    >
-      <video
-        ref={videoRef}
-        src={SHOWCASE_VIDEOS.hero.src}
-        poster={SHOWCASE_VIDEOS.hero.poster}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="auto"
-        disablePictureInPicture
-        disableRemotePlayback
-        controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
-        className="pointer-events-none h-full w-full select-none object-contain md:object-cover"
-      />
-
-      {/* Subtle non-interactive ambient framing indicator */}
-      <div className="pointer-events-none absolute bottom-4 right-5 z-10 hidden items-center gap-2 rounded-full border border-white/15 bg-forest-deep/80 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-paper-200/90 backdrop-blur-md sm:inline-flex">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-go-light" />
-        Live System Walkthrough · Continuous Silent Loop
-      </div>
-    </section>
-  );
-}
 
 function UseCasesSection() {
   return (
@@ -223,7 +147,7 @@ function UseCasesSection() {
           <Reveal>
             <div className="mb-4 flex items-center gap-2.5">
               <span className="h-px w-8 bg-sig" />
-              <span className="label text-sig-deep">What Is Archon &amp; Why Use It</span>
+              <span className="label text-sig-deep">What Is Meridian &amp; Why Use It</span>
             </div>
             <h2 className="display text-[36px] text-ink sm:text-[48px] lg:text-[54px]">
               Turn chaotic agent runs into <span className="italic text-sig-deep">verifiable</span> software engineering.
@@ -231,18 +155,18 @@ function UseCasesSection() {
           </Reveal>
           <Reveal delay={0.08}>
             <p className="text-[15.5px] leading-8 text-ink-2">
-              Archon does not replace Claude Code, Codex CLI, or Cursor—it sits directly above them as your{" "}
+              Meridian does not replace Claude Code, Codex CLI, or Cursor—it sits directly above them as your{" "}
               <strong className="font-semibold text-ink">engineering control plane</strong>. Define what &ldquo;done&rdquo;
               means once, split work so concurrent agents never touch the same file, and audit every diff before merge.
             </p>
           </Reveal>
         </div>
 
-        {/* Contrast Strip: Ad-hoc Prompts vs Archon Control Plane */}
+        {/* Contrast Strip: Ad-hoc Prompts vs Meridian Control Plane */}
         <div className="mt-12 grid gap-5 lg:grid-cols-2">
           <div className="rounded-2xl border border-stop/25 bg-stop-tint/45 p-6">
             <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-stop">
-              <ShieldAlert className="h-4 w-4" /> Without Archon · Uncoordinated Agent Prompts
+              <ShieldAlert className="h-4 w-4" /> Without Meridian · Uncoordinated Agent Prompts
             </div>
             <ul className="mt-4 space-y-2.5 text-[14px] leading-6 text-ink-2">
               <li>• Long monolithic chat prompts lose architectural conventions and rewrite unrelated files.</li>
@@ -253,7 +177,7 @@ function UseCasesSection() {
 
           <div className="rounded-2xl border border-go/30 bg-go-tint/50 p-6">
             <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-go">
-              <CheckCircle2 className="h-4 w-4" /> With Archon · Structured Multi-Agent Control Plane
+              <CheckCircle2 className="h-4 w-4" /> With Meridian · Structured Multi-Agent Control Plane
             </div>
             <ul className="mt-4 space-y-2.5 text-[14px] leading-6 text-ink-2">
               <li>• Every mission compiles a Vault-cited Specification Charter and a shared repository <code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[12px] text-ink">AGENTS.md</code>.</li>
@@ -280,7 +204,7 @@ function UseCasesSection() {
                     <strong className="font-semibold text-ink-2">Challenge:</strong> {uc.problem}
                   </p>
                   <p className="mt-2 text-[14px] leading-6 text-ink-2">
-                    <strong className="font-semibold text-ink">How Archon solves it:</strong> {uc.solution}
+                    <strong className="font-semibold text-ink">How Meridian solves it:</strong> {uc.solution}
                   </p>
                 </div>
                 <div className="mt-5 flex items-center justify-between border-t border-line pt-3.5 font-mono text-[11px]">
@@ -797,12 +721,12 @@ function CollectiveSection({ overview }) {
         <div className="grid gap-10 lg:grid-cols-[1.12fr_1fr] lg:items-center">
           <Reveal>
             <VideoShowcase
-              src={SHOWCASE_VIDEOS.community.src}
-              poster={SHOWCASE_VIDEOS.community.poster}
-              eyebrow="Collective Reel"
-              title={SHOWCASE_VIDEOS.community.title}
-              caption={SHOWCASE_VIDEOS.community.caption}
-              duration={SHOWCASE_VIDEOS.community.duration}
+              src={SHOWCASE_VIDEOS.architecture.src}
+              poster={SHOWCASE_VIDEOS.architecture.poster}
+              eyebrow="Architecture Reel"
+              title={SHOWCASE_VIDEOS.architecture.title}
+              caption={SHOWCASE_VIDEOS.architecture.caption}
+              duration={SHOWCASE_VIDEOS.architecture.duration}
             />
           </Reveal>
           <Reveal delay={0.1}>
@@ -816,7 +740,7 @@ function CollectiveSection({ overview }) {
               Clone tested blueprints &amp; field-proven playbooks.
             </h2>
             <p className="mt-4 text-[15.5px] leading-8 text-paper-200/80">
-              Explore 180+ community mission templates for double-entry ledgers, SAML 2.0 SSO, and event streaming—or
+              Explore reusable mission templates for double-entry ledgers, SAML 2.0 SSO, and event streaming—or
               read post-mortems from teams running parallel coding agents in production.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
@@ -982,7 +906,7 @@ function GovernanceSection() {
               and full legal &amp; data-handling policies are documented transparently.
             </p>
             <div className="media-frame mt-7 aspect-[16/10] shadow-card">
-              <img src="/images/archon-control-plane.jpg" alt="Archon control plane architecture" loading="lazy" />
+              <img src="/images/meridian-control-plane.jpg" alt="Meridian control plane architecture" loading="lazy" />
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link to="/privacy" className="btn-ghost btn-sm">
@@ -1083,7 +1007,7 @@ export default function Landing() {
       <MarketingNav transparent />
       <main>
         <HeroScrollShowcase metrics={overview.metrics} />
-        <FullScreenWalkthroughSection />
+        <LiveWalkthrough />
         <UseCasesSection />
         <StepByStepGuideSection />
         <InteractiveDemoSamplesSection />

@@ -47,6 +47,16 @@ export const STACK_SUGGESTIONS = [
   "PostgreSQL", "Supabase", "Prisma", "Redis", "Tailwind", "tRPC", "Docker", "Vercel", "AWS", "Stripe", "Clerk",
 ];
 
+export const BLUEPRINT_CATEGORIES = [
+  "Distributed Systems",
+  "Financial Systems",
+  "Security & Auth",
+  "Infrastructure",
+  "Search & AI",
+  "Frontend Systems",
+  "Data Engineering",
+];
+
 export const VAULT_KINDS = {
   text: "Note",
   adr: "Decision (ADR)",
@@ -65,7 +75,7 @@ export const WORKFLOW_STEPS = [
     title: "Ground Team Context",
     where: "Context Vault",
     to: "/app/vault",
-    image: "/images/archon-vault-monolith.jpg",
+    image: "/images/meridian-vault-monolith.jpg",
     summary: "Store your ADRs, API error envelopes, tenant RLS rules, and deploy runbooks—then compile a single AGENTS.md for your repo.",
     deliverable: "Cited Vault Records + AGENTS.md",
   },
@@ -83,7 +93,7 @@ export const WORKFLOW_STEPS = [
     title: "Plan Parallel Work Graph",
     where: "Work Graph (DAG)",
     to: "/app/missions",
-    image: "/images/archon-dag-sculpture.jpg",
+    image: "/images/meridian-dag-sculpture.jpg",
     summary: "Decompose the charter into 6–12 cycle-free work units grouped into parallel waves with exclusive file scopes and critical path.",
     deliverable: "Zero-Collision Multi-Wave DAG",
   },
@@ -92,7 +102,7 @@ export const WORKFLOW_STEPS = [
     title: "Dispatch to Coding Agents",
     where: "CLI & IDE Handoff",
     to: "/app/missions",
-    image: "/images/archon-agent-dispatch.jpg",
+    image: "/images/meridian-agent-dispatch.jpg",
     summary: "Copy surgical prompts for Claude Code, Codex CLI, or Cursor Composer—or dispatch an entire ready wave as one markdown handoff.",
     deliverable: "Scoped Agent CLI / IDE Prompts",
   },
@@ -101,8 +111,8 @@ export const WORKFLOW_STEPS = [
     title: "Verify at Review Gate",
     where: "Review Gate",
     to: "/app/review",
-    image: "/images/archon-review-gate.jpg",
-    summary: "Paste the agent's git diff. Archon verifies each criterion, scans for leaked secrets, SQLi, and scope drift, and stamps PASS or FAIL.",
+    image: "/images/meridian-review-gate.jpg",
+    summary: "Paste the agent's git diff. Meridian verifies each criterion, scans for leaked secrets, SQLi, and scope drift, and stamps PASS or FAIL.",
     deliverable: "Stamped Verdict + Audit Log",
   },
 ];
@@ -117,7 +127,7 @@ export const MISSION_SAMPLE_PRESETS = [
     constraints: "Integer cents only (zero floating-point math). Escape CSV formula characters (=, +, -, @). Return 401 on unauthenticated requests.",
     stack: ["TypeScript", "React", "FastAPI", "PostgreSQL", "Redis"],
     autonomy: "supervised",
-    repo: "github.com/archon-collective/billing-ledger",
+    repo: "github.com/meridian-eng/billing-ledger",
     budget_tokens: 1_500_000,
     useCase: "Coordinate schema, backend API, and React UI agents in parallel without breaking monetary invariants.",
     sampleWaves: [
@@ -134,7 +144,7 @@ export const MISSION_SAMPLE_PRESETS = [
     constraints: "Strict XML signature validation, 120s clock-skew bound, replay nonce cache, and 60-second session revocation on SCIM deprovision.",
     stack: ["TypeScript", "Next.js", "PostgreSQL", "Clerk", "Redis"],
     autonomy: "supervised",
-    repo: "github.com/archon-collective/enterprise-sso",
+    repo: "github.com/meridian-eng/enterprise-sso",
     budget_tokens: 1_000_000,
     useCase: "Ship high-risk auth infrastructure with strict cryptographic checks and zero regression to active users.",
     sampleWaves: [
@@ -151,7 +161,7 @@ export const MISSION_SAMPLE_PRESETS = [
     constraints: "100% status code and payload parity against recorded traffic fixtures. p95 latency under 110ms. Instant env-flag rollback.",
     stack: ["TypeScript", "Node.js", "PostgreSQL", "Redis", "Docker"],
     autonomy: "assisted",
-    repo: "github.com/archon-collective/api-gateway-v2",
+    repo: "github.com/meridian-eng/api-gateway-v2",
     budget_tokens: 1_000_000,
     useCase: "Port dozens of production endpoints across multiple agents while proving 100% contract parity.",
     sampleWaves: [
@@ -168,7 +178,7 @@ export const MISSION_SAMPLE_PRESETS = [
     constraints: "Sub-250ms timeline query p95, idempotent webhook deduplication, role-based access on private incident channels.",
     stack: ["Python", "FastAPI", "React", "PostgreSQL", "Docker"],
     autonomy: "assisted",
-    repo: "github.com/archon-collective/incident-control",
+    repo: "github.com/meridian-eng/incident-control",
     budget_tokens: 1_500_000,
     useCase: "Combine webhook ingestion, correlation workers, and an operator UI into one verifiable delivery graph.",
     sampleWaves: [
@@ -181,16 +191,16 @@ export const MISSION_SAMPLE_PRESETS = [
 
 // 35 distinct local product, engineering, and architectural visuals
 export const EDITORIAL_GALLERY = [
-  { id: "g-00a", src: "/images/archon-control-plane.jpg", title: "Archon Control Plane Diorama", category: "Orchestration", caption: "End-to-end architecture: Context Vault monolith feeding three parallel execution waves into the emerald Review Gate." },
-  { id: "g-00b", src: "/images/archon-vault-monolith.jpg", title: "Context Vault Memory Stack", category: "Memory", caption: "Layered ADR slabs and brass reference tabs grounding every specification charter in real team conventions." },
-  { id: "g-00c", src: "/images/archon-dag-sculpture.jpg", title: "Zero-Collision DAG Topology", category: "Systems", caption: "Parallel flight-strip work units linked by orthogonal dependency rails with zero overlapping file paths." },
-  { id: "g-00d", src: "/images/archon-review-gate.jpg", title: "Optical Diff Review Gate", category: "Verification", caption: "Automated verification gate holding flagged diffs while passing verified units cleanly to merge." },
-  { id: "g-00e", src: "/images/archon-agent-dispatch.jpg", title: "Multi-Agent Architect Workstation", category: "Workspaces", caption: "Parallel agent terminal sessions running alongside the live dependency work graph." },
+  { id: "g-00a", src: "/images/meridian-control-plane.jpg", title: "Meridian Control Plane Diorama", category: "Orchestration", caption: "End-to-end architecture: Context Vault monolith feeding three parallel execution waves into the emerald Review Gate." },
+  { id: "g-00b", src: "/images/meridian-vault-monolith.jpg", title: "Context Vault Memory Stack", category: "Memory", caption: "Layered ADR slabs and brass reference tabs grounding every specification charter in real team conventions." },
+  { id: "g-00c", src: "/images/meridian-dag-sculpture.jpg", title: "Zero-Collision DAG Topology", category: "Systems", caption: "Parallel flight-strip work units linked by orthogonal dependency rails with zero overlapping file paths." },
+  { id: "g-00d", src: "/images/meridian-review-gate.jpg", title: "Optical Diff Review Gate", category: "Verification", caption: "Automated verification gate holding flagged diffs while passing verified units cleanly to merge." },
+  { id: "g-00e", src: "/images/meridian-agent-dispatch.jpg", title: "Multi-Agent Architect Workstation", category: "Workspaces", caption: "Parallel agent terminal sessions running alongside the live dependency work graph." },
   { id: "g-00f", src: "/images/study-atrium-courtyard.jpg", title: "Institutional Courtyard Skybridge", category: "Architecture", caption: "Travertine stone colonnade and inlaid forest marble connecting engineering studios." },
   { id: "g-01", src: "/images/eng-workspace-terminal.jpg", title: "Dual-Screen Agent Workbench", category: "Workspaces", caption: "Reviewing unified diffs alongside live dependency graphs in natural north light." },
   { id: "g-02", src: "/images/eng-whiteboard-review.jpg", title: "Architecture Whiteboard Session", category: "Architecture", caption: "Mapping service boundaries and data contracts before splitting work into agent waves." },
   { id: "g-03", src: "/images/eng-server-racks.jpg", title: "Isolated Verification Cluster", category: "Infrastructure", caption: "Dedicated build and test runners executing unit verification suites cleanly." },
-  { id: "g-04", src: "/images/hero-atrium.jpg", title: "Zurich Engineering Atrium", category: "Architecture", caption: "Travertine stone and forest marble inside the Archon engineering workspace." },
+  { id: "g-04", src: "/images/hero-atrium.jpg", title: "Zurich Engineering Atrium", category: "Architecture", caption: "Travertine stone and forest marble inside the Meridian engineering workspace." },
   { id: "g-05", src: "/images/fund-boardroom.jpg", title: "Technical Review Room", category: "Governance", caption: "Where engineering leads review architecture decisions and release gates." },
   { id: "g-06", src: "/images/compute-sanctuary.jpg", title: "Glass-Enclosed Compute Hall", category: "Infrastructure", caption: "Quiet, acoustically isolated infrastructure backing parallel CI checks." },
   { id: "g-07", src: "/images/orchestration-studio.jpg", title: "Dispatch Desk Setup", category: "Workspaces", caption: "Calm studio environment built for tracking multi-agent runs without clutter." },
@@ -219,32 +229,11 @@ export const EDITORIAL_GALLERY = [
 ];
 
 export const SHOWCASE_VIDEOS = {
-  hero: {
-    src: "/videos/hero-showcase.mp4",
-    poster: "/images/archon-control-plane.jpg",
-    title: "Archon End-to-End System Walkthrough",
-    caption: "Live 4-stage flow: Context Vault -> Specification Charter -> Parallel Work Graph -> Deterministic Review Gate.",
-    duration: "0:20",
-  },
   architecture: {
     src: "/videos/architecture-reel.mp4",
-    poster: "/images/archon-dag-sculpture.jpg",
+    poster: "/images/meridian-dag-sculpture.jpg",
     title: "Vault, Parallel DAG & Review Gate",
-    caption: "How Archon plans collision-free agent waves and verifies every diff before merge.",
+    caption: "How Meridian plans collision-free agent waves and verifies every diff before merge.",
     duration: "0:12",
-  },
-  community: {
-    src: "/videos/community-reel.mp4",
-    poster: "/images/archon-agent-dispatch.jpg",
-    title: "Inside the Engineering Collective",
-    caption: "Battle-tested blueprints, production post-mortems, and domain working groups.",
-    duration: "0:10",
-  },
-  sidebar: {
-    src: "/videos/sidebar-pulse.mp4",
-    poster: "/images/archon-review-gate.jpg",
-    title: "Platform Overview",
-    caption: "Quick tour of missions, waves, and verification.",
-    duration: "0:08",
   },
 };

@@ -22,7 +22,8 @@ import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { useStream } from "@/hooks/useStream";
 import Markdown from "@/components/common/Markdown";
-import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
+import { AuditScanLoader } from "@/components/common/Loaders";
+import { ErrorNote, PageHeader } from "@/components/common/States";
 import { STATUS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -283,8 +284,10 @@ export default function ReviewGate() {
   }, [unit, unitId]);
 
   const stats = useMemo(() => diffStats(diff), [diff]);
-  // Line 1 is the verdict and line 2 the summary, both shown in the stamp row.
-  const body = review.output.split("\n").slice(2).join("\n").trim();
+  const outputLines = (review.output || "").split("\n");
+  const summaryIdx = outputLines.findIndex((l, i) => i > 0 && l.trim() && !l.trim().startsWith("#"));
+  const summaryLine = summaryIdx > 0 ? outputLines[summaryIdx].trim() : "";
+  const body = (summaryIdx > 0 ? outputLines.slice(summaryIdx + 1) : outputLines.slice(1)).join("\n").trim();
   const verdict = parseVerdict(review.output);
   const v = verdict && VERDICTS[verdict];
 
@@ -329,7 +332,7 @@ export default function ReviewGate() {
 
   const copyRemediationPrompt = () => {
     const prompt = [
-      `The Archon Review Gate returned ${verdict}${unit ? ` for unit ${unit.key} (${unit.title})` : ""}.`,
+      `The Meridian Review Gate returned ${verdict}${unit ? ` for unit ${unit.key} (${unit.title})` : ""}.`,
       "Fix every finding listed below without changing files outside scope, re-run tests, and return an updated unified diff:",
       "",
       review.output,
@@ -387,6 +390,7 @@ export default function ReviewGate() {
                     onChange={(e) => {
                       setMissionId(e.target.value);
                       setUnitId("");
+                      syncedUnitIdRef.current = "";
                     }}
                     className="field"
                   >
@@ -561,7 +565,7 @@ export default function ReviewGate() {
             {!review.output && !review.streaming && !review.error ? (
               <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex h-full min-h-[580px] flex-col">
                 <div className="relative h-56 overflow-hidden bg-forest-deep">
-                  <img src="/images/archon-review-gate.jpg" alt="Review Gate" className="h-full w-full object-cover opacity-92" />
+                  <img src="/images/meridian-review-gate.jpg" alt="Meridian Review Gate" className="h-full w-full object-cover opacity-92" />
                   <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/85 via-transparent to-transparent" />
                   <span className="absolute bottom-4 left-6 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">
                     Deterministic Audit Engine · Ready
@@ -595,12 +599,13 @@ export default function ReviewGate() {
                         <v.icon className="h-5 w-5" />
                         <span className="font-serif text-[26px] font-medium leading-none">{v.label}</span>
                       </motion.div>
-                      <div className="min-w-0 flex-1 text-[13.5px] leading-6 text-ink-2">{review.output.split("\n")[1] || v.note}</div>
+                      <div className="min-w-0 flex-1 text-[13.5px] leading-6 text-ink-2">{summaryLine || v.note}</div>
                     </div>
                   ) : review.streaming ? (
-                    <div className="flex items-center gap-3 font-mono text-[12.5px] text-ink-2">
-                      <Spinner className="h-4 w-4 text-sig" /> Auditing against {criteriaCount || "default"} criteria…
-                    </div>
+                    <AuditScanLoader
+                      label={`Auditing against ${criteriaCount || "default"} criteria`}
+                      sub="Checking secret hygiene, SQL parameterization & scope bounds"
+                    />
                   ) : (
                     <div className="inline-flex items-center gap-2 rounded-2xl border border-stop/30 bg-stop-tint px-4 py-2 text-stop">
                       <ShieldX className="h-5 w-5" />

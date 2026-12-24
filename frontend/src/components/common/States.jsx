@@ -1,14 +1,15 @@
+import { Spinner as MeridianSpinner } from "@/components/common/Loaders";
 import { cn } from "@/lib/utils";
 
 export function Spinner({ className = "h-4 w-4" }) {
-  return <span className={cn("inline-block animate-spin rounded-full border-2 border-current border-t-transparent", className)} />;
+  return <MeridianSpinner className={className} />;
 }
 
 export function EmptyState({ icon: Icon, title, body, action, className, image }) {
   return (
     <div className={cn("sheet relative overflow-hidden", className)}>
       {image && (
-        <div className="h-44 w-full overflow-hidden border-b border-line">
+        <div className="h-44 w-full overflow-hidden border-b border-line bg-forest-deep">
           <img src={image} alt="" className="h-full w-full object-cover" />
         </div>
       )}

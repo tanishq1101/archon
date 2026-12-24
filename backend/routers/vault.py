@@ -63,7 +63,7 @@ async def list_docs(mission_id: Optional[str] = None, current_user=Depends(get_c
 async def export_vault(mission_id: Optional[str] = None, current_user=Depends(get_current_user)):
     """Export all vault documents as a single structured Markdown archive."""
     docs = await user_docs(current_user["id"], mission_id)
-    sections = ["# Archon Context Vault Export", "", f"Exported {len(docs)} record(s).", ""]
+    sections = ["# Meridian Context Vault Export", "", f"Exported {len(docs)} record(s).", ""]
     for d in docs:
         sections += [
             "---",

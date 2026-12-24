@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export default function Markdown({ children, className, streaming = false }) {
   return (
-    <div className={cn("prose-archon", streaming && "[&>*:last-child]:caret", className)}>
+    <div className={cn("prose-meridian", streaming && "[&>*:last-child]:caret", className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{children || ""}</ReactMarkdown>
     </div>
   );

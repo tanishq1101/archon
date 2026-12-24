@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
-import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
+import { CardGridSkeleton, ViewLoader } from "@/components/common/Loaders";
+import { ErrorNote, PageHeader } from "@/components/common/States";
 import { EDITORIAL_GALLERY } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -39,9 +40,7 @@ function GuildDetailModal({ guildId, onClose, onToggleJoin }) {
             className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-paper-50 shadow-panel"
           >
             {loading || !guild ? (
-              <div className="grid h-72 place-items-center">
-                <Spinner className="h-6 w-6 text-sig" />
-              </div>
+              <ViewLoader label="Loading working group" />
             ) : (
               <>
                 <div className="relative h-48 overflow-hidden bg-forest-deep">
@@ -238,11 +237,7 @@ export default function Guilds() {
         </div>
 
         {loading && !guilds.length ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="skeleton h-72" />
-            ))}
-          </div>
+          <CardGridSkeleton count={6} cols="md:grid-cols-2 xl:grid-cols-3" />
         ) : !shownGuilds.length ? (
           <div className="sheet py-12 text-center text-sm text-ink-3">
             No working groups match this filter.{" "}

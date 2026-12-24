@@ -47,10 +47,10 @@ function Select({ label, value, onChange, options }) {
 
 function dispatchCommand(mode, prompt, key = "U1") {
   if (mode === "claude") {
-    return `cat << 'ARCHON_${key}' | claude -p -\n${prompt}\nARCHON_${key}`;
+    return `cat << 'MERIDIAN_${key}' | claude -p -\n${prompt}\nMERIDIAN_${key}`;
   }
   if (mode === "codex") {
-    return `codex exec --approval-mode suggest "$(cat << 'ARCHON_${key}'\n${prompt}\nARCHON_${key}\n)"`;
+    return `codex exec --approval-mode suggest "$(cat << 'MERIDIAN_${key}'\n${prompt}\nMERIDIAN_${key}\n)"`;
   }
   if (mode === "cursor") {
     return `# Paste into Cursor Composer (⌘I) for Unit ${key}\n\n${prompt}`;

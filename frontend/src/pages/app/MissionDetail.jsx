@@ -27,7 +27,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useStream } from "@/hooks/useStream";
 import { useResource } from "@/hooks/useResource";
 import { unitPrompt } from "@/lib/graph";
-import { AUTONOMY, STATUS } from "@/lib/constants";
+import { AUTONOMY, BLUEPRINT_CATEGORIES, STATUS } from "@/lib/constants";
 import { download, formatTokens, slug } from "@/lib/format";
 import Markdown from "@/components/common/Markdown";
 import SegmentedTabs from "@/components/common/SegmentedTabs";
@@ -35,6 +35,7 @@ import Confirm from "@/components/common/Confirm";
 import { AgentTag, PhaseBadge } from "@/components/common/Badges";
 import { Meter } from "@/components/common/Numbers";
 import { EmptyState, ErrorNote, Spinner } from "@/components/common/States";
+import { DetailSkeleton } from "@/components/common/Loaders";
 import WorkGraph from "@/components/mission/WorkGraph";
 import Board from "@/components/mission/Board";
 import UnitDrawer from "@/components/mission/UnitDrawer";
@@ -262,7 +263,7 @@ function PublishBlueprintModal({ open, mission, units, onClose }) {
               <label className="block">
                 <span className="label mb-1.5 block">Domain Category</span>
                 <select value={category} onChange={(e) => setCategory(e.target.value)} className="field">
-                  {["Distributed Systems", "Financial Systems", "Security & Auth", "Infrastructure", "Knowledge & AI", "Design Systems"].map((c) => (
+                  {BLUEPRINT_CATEGORIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
@@ -567,6 +568,15 @@ export default function MissionDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const autoStarted = useRef(false);
+  const tabInit = useRef(false);
+
+  useEffect(() => {
+    autoStarted.current = false;
+    tabInit.current = false;
+    setTab("spec");
+    setDrawer({ open: false, unit: null });
+    spec.reset();
+  }, [id, spec.reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mission = data?.mission;
   const units = data?.units || [];
@@ -590,12 +600,11 @@ export default function MissionDetail() {
     }
   }, [mission, params, setParams, compile]);
 
-  const tabInit = useRef(false);
   useEffect(() => {
-    if (!data || tabInit.current) return;
+    if (!data || data.mission?.id !== id || tabInit.current) return;
     tabInit.current = true;
     if (data.units?.length) setTab("graph");
-  }, [data]);
+  }, [data, id]);
 
   const plan = async () => {
     setPlanning(true);
@@ -654,11 +663,13 @@ export default function MissionDetail() {
     if (status !== "todo" && unit.blocked_by?.length) {
       toast.warning(`${unit.key} is waiting on ${unit.blocked_by.join(", ")}`, { description: "Moved anyway. Verify upstream contracts exist." });
     }
+    const previousStatus = unit.status;
     setData((d) => ({ ...d, units: d.units.map((u) => (u.id === unit.id ? { ...u, status } : u)) }));
     try {
       await api.patch(`/units/${unit.id}`, { status });
       if (status === "done") toast.success(`${unit.key} verified`, { description: STATUS.done.label });
     } catch (err) {
+      setData((d) => ({ ...d, units: d.units.map((u) => (u.id === unit.id ? { ...u, status: previousStatus } : u)) }));
       toast.error(errorMessage(err));
     }
     reload();
@@ -693,14 +704,8 @@ export default function MissionDetail() {
     }
   };
 
-  if (loading && !data) {
-    return (
-      <div className="space-y-4">
-        <div className="skeleton h-10 w-72" />
-        <div className="skeleton h-6 w-96" />
-        <div className="skeleton h-[420px]" />
-      </div>
-    );
+  if (loading && (!data || data.mission?.id !== id)) {
+    return <DetailSkeleton />;
   }
   if (error && !data) {
     return <EmptyState icon={TriangleAlert} title="Mission unavailable" body={error} action={<Link className="btn-ghost" to="/app/missions">Back to Missions</Link>} />;

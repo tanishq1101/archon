@@ -2,14 +2,16 @@ import { Link } from "react-router-dom";
 import { ArrowUp, ArrowUpRight, CheckCircle2, Copy, ShieldCheck, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import Logo from "@/components/common/Logo";
+import { HEALTH_LABEL, useHealth } from "@/hooks/useHealth";
+import { cn } from "@/lib/utils";
 
 const COLS = [
   [
     "Platform",
     [
       ["3D Architecture Overview", "/#hero-3d"],
-      ["Fullscreen Live Walkthrough", "/#walkthrough-film"],
-      ["Why Archon & Use Cases", "/#use-cases"],
+      ["Interactive Live Walkthrough", "/#walkthrough-film"],
+      ["Why Meridian & Use Cases", "/#use-cases"],
       ["5-Step Creation Guide", "/#how-to-create"],
       ["Interactive Demo Samples", "/#demo-samples"],
       ["Systems & Studio Gallery", "/#gallery"],
@@ -50,9 +52,12 @@ const COLS = [
 const PIPELINE = ["01 Context Vault", "02 Spec Charter", "03 Parallel DAG", "04 Review Gate"];
 
 export default function Footer() {
+  const health = useHealth();
+  const badge = HEALTH_LABEL[health.status] || HEALTH_LABEL.checking;
+
   const copyQuickStart = () => {
     navigator.clipboard
-      .writeText("git clone https://github.com/tanishq1101/archon.git && cd archon && ./scripts/start.sh")
+      .writeText("./scripts/start.sh")
       .then(() => toast.success("Local quick-start command copied"));
   };
 
@@ -111,11 +116,13 @@ export default function Footer() {
             </p>
 
             <div className="mt-6 space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-go-light">
-                <CheckCircle2 className="h-3.5 w-3.5" /> All Core Systems Operational
+              <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-paper-100">
+                <span className={cn("h-2 w-2 rounded-full", badge.dot)} />
+                <CheckCircle2 className="h-3.5 w-3.5 text-go-light" />
+                <span>{badge.text}</span>
               </div>
               <p className="text-[12.5px] leading-5 text-paper-300/75">
-                Zero-key local engine active · OpenRouter BYOK ready · Private repositories &amp; diffs never used for model training.
+                Persistent SQLite &amp; Supabase RLS ready · OpenRouter BYOK · Private repositories &amp; diffs never used for model training.
               </p>
             </div>
 
@@ -147,7 +154,7 @@ export default function Footer() {
         {/* Bottom Compliance & Copyright Bar */}
         <div className="mt-16 flex flex-col justify-between gap-4 border-t border-white/10 pt-6 font-mono text-[11px] uppercase tracking-[0.12em] text-paper-300/65 md:flex-row md:items-center">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>© {new Date().getFullYear()} Archon Platform &amp; Engineering Collective</span>
+            <span>© {new Date().getFullYear()} Meridian Engineering Control Plane</span>
             <span className="hidden text-white/20 sm:inline">·</span>
             <span>Bring Your Own Model via OpenRouter</span>
           </div>

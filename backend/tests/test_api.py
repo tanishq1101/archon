@@ -180,7 +180,7 @@ def test_duplicate_mission_vault_export_and_stats_attention(client):
     # Stats returns live runtime info and attention queues
     client.patch(f"/api/units/{u1['id']}", json={"status": "review"}, headers=USER_A)
     stats = client.get("/api/stats", headers=USER_A).json()
-    assert "runtime" in stats and stats["runtime"]["data"] in {"memory", "supabase"}
+    assert "runtime" in stats and stats["runtime"]["data"] in {"memory", "sqlite", "supabase"}
     assert "attention" in stats
     assert any(item["id"] == u1["id"] for item in stats["attention"]["in_review"])
     assert any(item["mission_id"] == dup_id for item in stats["attention"]["ready"])
@@ -232,6 +232,7 @@ def test_domain_accurate_ai_and_multi_sample_seed(client):
     assert "SAML" in sso_spec
     sso_plan = client.post("/api/ai/decompose", json={"mission_id": sso_m["id"]}, headers=USER_A).json()
     assert any("sso" in " ".join(u["files"]).lower() or "saml" in u["title"].lower() for u in sso_plan["units"])
+    assert "collisions" in sso_plan
 
     # Review gate recognizes short 3-char tokens like 401 and SQL safety criteria
     passing_diff = (
@@ -255,5 +256,48 @@ def test_domain_accurate_ai_and_multi_sample_seed(client):
     # Calling seed-demo again is idempotent (does not duplicate already-seeded sample missions)
     again = client.post("/api/stats/seed-demo?preset=all", headers=USER_A).json()
     assert again["missions_created"] == 0
+
+
+def test_security_headers_and_service_identity(client):
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    assert resp.json()["service"] == "meridian"
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("x-frame-options") == "DENY"
+
+
+def test_duplicate_mission_resets_unit_timestamps(client):
+    m = make_mission(client, title="Timestamp Reset Check")
+    u = client.post("/api/units", json={"mission_id": m["id"], "title": "Build API"}, headers=USER_A).json()
+    client.patch(f"/api/units/{u['id']}", json={"status": "done"}, headers=USER_A)
+    dup = client.post(f"/api/missions/{m['id']}/duplicate", headers=USER_A).json()
+    dup_units = client.get(f"/api/units?mission_id={dup['id']}", headers=USER_A).json()
+    assert dup_units[0]["status"] == "todo"
+    assert dup_units[0]["started_at"] is None
+    assert dup_units[0]["completed_at"] is None
+
+
+def test_sqlite_table_persists_across_reopen(tmp_path):
+    import asyncio
+    import threading
+    from backend.database import SQLiteTable
+
+    db_file = tmp_path / "meridian_test.db"
+    lock = threading.Lock()
+    t1 = SQLiteTable(db_file, "missions", lock)
+
+    async def scenario():
+        await t1.insert({"id": "m1", "user_id": "u1", "title": "Persist Me", "created_at": "2026-12-20T00:00:00Z"})
+        await t1.update({"id": "m1", "user_id": "u1"}, {"title": "Persisted Updated"})
+        # Open a brand-new table handle against the same SQLite file
+        t2 = SQLiteTable(db_file, "missions", threading.Lock())
+        row = await t2.find_one({"id": "m1", "user_id": "u1"})
+        assert row is not None and row["title"] == "Persisted Updated"
+        assert await t2.count({"user_id": "u1"}) == 1
+        assert await t2.delete({"id": "m1", "user_id": "u1"}) == 1
+        assert await t2.count({"user_id": "u1"}) == 0
+
+    asyncio.run(scenario())
+
 
 

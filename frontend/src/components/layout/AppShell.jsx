@@ -24,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { LogoMark } from "@/components/common/Logo";
-import { Spinner } from "@/components/common/States";
+import { ViewLoader } from "@/components/common/Loaders";
 import { useAuth } from "@/context/AuthContext";
 import { HEALTH_LABEL, useHealth } from "@/hooks/useHealth";
 import { api } from "@/lib/api";
@@ -55,10 +55,10 @@ const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 function RailLogo() {
   return (
-    <Link to="/" className="group flex items-center gap-2.5" aria-label="Archon home">
+    <Link to="/" className="group flex items-center gap-2.5" aria-label="Meridian home">
       <LogoMark className="h-8 w-8 transition-transform duration-300 group-hover:scale-[1.04]" live dark />
       <div>
-        <div className="font-serif text-[22px] font-medium leading-none tracking-[-0.02em] text-paper-50">Archon</div>
+        <div className="font-serif text-[22px] font-medium leading-none tracking-[-0.02em] text-paper-50">Meridian</div>
         <div className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-sig-light/85">Control Plane</div>
       </div>
     </Link>
@@ -152,9 +152,9 @@ function UserCard() {
     <div className="border-t border-white/10 p-3">
       {demo && (
         <div className="mb-2 flex items-center justify-between rounded-lg bg-sig/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-sig-light">
-          <span>Demo Workspace</span>
+          <span>Local Workspace</span>
           <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> Local Ready
+            <span className="h-1.5 w-1.5 rounded-full bg-go-light" /> SQLite
           </span>
         </div>
       )}
@@ -210,7 +210,7 @@ function WorkflowGuideModal({ open, onClose }) {
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-paper-50 shadow-panel"
             role="dialog"
-            aria-label="How to use Archon step-by-step guide"
+            aria-label="How to use Meridian step-by-step guide"
           >
             <div className="flex items-center justify-between bg-forest px-6 py-4 text-paper-50">
               <div>
@@ -306,12 +306,12 @@ function CommandPalette({ open, onClose }) {
       }
       if (vRes.status === "fulfilled") {
         (vRes.value.data || []).slice(0, 8).forEach((d) =>
-          next.push({ label: d.title, hint: `Vault · ${d.kind}`, to: "/app/vault", icon: BookOpenCheck }),
+          next.push({ label: d.title, hint: `Vault · ${d.kind}`, to: `/app/vault?doc=${d.id}`, icon: BookOpenCheck }),
         );
       }
       if (bRes.status === "fulfilled") {
         (bRes.value.data || []).slice(0, 6).forEach((b) =>
-          next.push({ label: b.title, hint: `Blueprint · ${b.category}`, to: "/app/blueprints", icon: Layers }),
+          next.push({ label: b.title, hint: `Blueprint · ${b.category}`, to: `/app/blueprints?q=${encodeURIComponent(b.title)}`, icon: Layers }),
         );
       }
       setLiveItems(next);
@@ -325,7 +325,7 @@ function CommandPalette({ open, onClose }) {
     () => [
       { label: "New Mission", hint: "Compile a spec from intent", to: "/app/missions/new", icon: Plus },
       ...ALL_NAV.map((n) => ({ label: n.label, hint: "Console", to: n.to, icon: n.icon })),
-      { label: "Landing & Fullscreen Walkthrough", hint: "Public showcase", to: "/", icon: Compass },
+      { label: "Landing & Live Walkthrough", hint: "Public showcase", to: "/", icon: Compass },
       { label: "Privacy Policy", hint: "Legal & BYOK governance", to: "/privacy", icon: Lock },
       { label: "Terms & Conditions", hint: "Operational terms", to: "/terms", icon: Scale },
       ...liveItems,
@@ -382,7 +382,7 @@ function CommandPalette({ open, onClose }) {
                   if (e.key === "Escape") onClose();
                 }}
                 placeholder="Search missions, vault docs, blueprints, or routes…"
-                className="h-13 flex-1 bg-transparent py-3.5 text-[15px] text-ink placeholder:text-ink-4 focus:outline-none"
+                className="h-12 flex-1 bg-transparent py-3 text-[15px] text-ink placeholder:text-ink-4 focus:outline-none"
               />
               <span className="kbd">esc</span>
             </div>
@@ -534,7 +534,7 @@ export default function AppShell() {
       <main className="relative flex flex-1 flex-col lg:pl-[268px]">
         <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-line bg-paper/90 px-10 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
-            <Link to="/" className="hover:text-ink">Archon</Link>
+            <Link to="/" className="hover:text-ink">Meridian</Link>
             <span className="text-ink-4">/</span>
             <span className="text-ink">{section}</span>
           </div>
@@ -562,15 +562,7 @@ export default function AppShell() {
           key={location.pathname}
           className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-7 sm:px-6 lg:px-10 lg:py-9"
         >
-          <Suspense
-            fallback={
-              <div className="grid min-h-[40vh] place-items-center">
-                <div className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
-                  <Spinner className="h-4 w-4 text-sig" /> Loading view
-                </div>
-              </div>
-            }
-          >
+          <Suspense fallback={<ViewLoader />}>
             <Outlet />
           </Suspense>
         </div>
@@ -578,7 +570,7 @@ export default function AppShell() {
         {/* Clean Console Footer Bar with Legal & Guide Links */}
         <footer className="border-t border-line bg-paper-100/55 px-4 py-4 sm:px-6 lg:px-10">
           <div className="mx-auto flex max-w-[1320px] flex-col justify-between gap-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-3 sm:flex-row sm:items-center">
-            <span>Archon Engineering Control Plane · Zero Training on Private Diffs</span>
+            <span>Meridian Engineering Control Plane · Zero Training on Private Diffs</span>
             <div className="flex flex-wrap items-center gap-4">
               <button type="button" onClick={() => setGuideOpen(true)} className="hover:text-sig-deep">
                 How It Works

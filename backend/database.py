@@ -1,6 +1,6 @@
 """Storage layer.
 
-Two interchangeable backends expose the same small async API:
+Three interchangeable backends expose the same small async API:
 
     await table.find(query, order=("created_at", True), limit=100, offset=0)
     await table.find_one(query)
@@ -9,17 +9,23 @@ Two interchangeable backends expose the same small async API:
     await table.delete(query)         -> number of rows removed
     await table.count(query)
 
-`query` is a dict of equality filters. Every router call passes `user_id`, so
-tenant scoping is enforced in the same statement as the read or write.
+`query` is a dict of equality filters. Every workspace router call passes
+`user_id`, so tenant scoping is enforced in the same statement as the read or
+write.
 
-Table names are kept from the original deployment (ghostboard_*) so existing
-rows survive the product pivot: old projects become missions, old tasks
-become work units.
+Table names on Supabase are kept from the original deployment (`ghostboard_*`)
+so existing production rows survive upgrades cleanly. Local runs default to
+persistent SQLite (`backend/.data/meridian.db`) so all missions, units, vault
+records, and community items persist across restarts without external accounts.
 """
 import asyncio
 import copy
+import json
 import logging
+import sqlite3
 import threading
+import uuid
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend import config
@@ -31,12 +37,11 @@ Order = Optional[Tuple[str, bool]]  # (column, descending)
 
 
 class MemoryTable:
-    """Process-local table used in development and tests."""
-
-    _lock = threading.Lock()
+    """Process-local table used in automated tests or explicit memory mode."""
 
     def __init__(self, name: str):
         self.name = name
+        self._lock = threading.Lock()
         self.rows: List[dict] = []
 
     @staticmethod
@@ -85,6 +90,184 @@ class MemoryTable:
             return sum(1 for r in self.rows if self._match(r, query))
 
 
+class SQLiteTable:
+    """Thread-safe local SQLite table storing structured JSON documents.
+
+    Provides zero-configuration persistence across server restarts for local
+    and self-hosted deployments while preserving the exact async table API.
+    """
+
+    def __init__(self, db_path: Path, name: str, lock: threading.Lock):
+        self.db_path = db_path
+        self.name = name
+        self._lock = lock
+        self._init_table()
+
+    def _connect(self) -> sqlite3.Connection:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        return conn
+
+    def _init_table(self) -> None:
+        with self._lock:
+            with self._connect() as conn:
+                conn.execute(
+                    f"""
+                    CREATE TABLE IF NOT EXISTS "{self.name}" (
+                        id TEXT PRIMARY KEY,
+                        user_id TEXT,
+                        project_id TEXT,
+                        created_at TEXT,
+                        payload TEXT NOT NULL
+                    )
+                    """
+                )
+                conn.execute(
+                    f'CREATE INDEX IF NOT EXISTS "{self.name}_user_idx" ON "{self.name}" (user_id, created_at)'
+                )
+                conn.execute(
+                    f'CREATE INDEX IF NOT EXISTS "{self.name}_project_idx" ON "{self.name}" (user_id, project_id)'
+                )
+
+    @staticmethod
+    def _match(row: dict, query: Query) -> bool:
+        return all(row.get(k) == v for k, v in query.items())
+
+    def _where_clause(self, query: Query) -> Tuple[str, list]:
+        indexed = {"id", "user_id", "project_id", "created_at"}
+        clauses, params = [], []
+        for k, v in query.items():
+            if k in indexed:
+                if v is None:
+                    clauses.append(f'"{k}" IS NULL')
+                else:
+                    clauses.append(f'"{k}" = ?')
+                    params.append(str(v))
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        return where, params
+
+    def _load_filtered(self, conn: sqlite3.Connection, query: Query) -> List[dict]:
+        where, params = self._where_clause(query)
+        cur = conn.execute(f'SELECT payload FROM "{self.name}" {where}', params)
+        rows = [json.loads(r[0]) for r in cur.fetchall()]
+        return [r for r in rows if self._match(r, query)]
+
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+        def run():
+            with self._lock:
+                with self._connect() as conn:
+                    rows = self._load_filtered(conn, query)
+            if order:
+                col, desc = order
+                rows.sort(key=lambda r: (r.get(col) is None, r.get(col)), reverse=desc)
+            return rows[offset: offset + limit]
+
+        return await asyncio.to_thread(run)
+
+    async def find_one(self, query: Query) -> Optional[dict]:
+        rows = await self.find(query, limit=1)
+        return rows[0] if rows else None
+
+    async def insert(self, doc: dict) -> dict:
+        row = copy.deepcopy(doc)
+        row_id = str(row.get("id") or uuid.uuid4())
+        row["id"] = row_id
+
+        def run():
+            with self._lock:
+                with self._connect() as conn:
+                    conn.execute(
+                        f'INSERT OR REPLACE INTO "{self.name}" (id, user_id, project_id, created_at, payload) VALUES (?, ?, ?, ?, ?)',
+                        (
+                            row_id,
+                            row.get("user_id"),
+                            row.get("project_id"),
+                            row.get("created_at"),
+                            json.dumps(row),
+                        ),
+                    )
+
+        await asyncio.to_thread(run)
+        return row
+
+    async def insert_many(self, docs: List[dict]) -> List[dict]:
+        if not docs:
+            return docs
+        rows = []
+        tuples = []
+        for d in docs:
+            row = copy.deepcopy(d)
+            row_id = str(row.get("id") or uuid.uuid4())
+            row["id"] = row_id
+            rows.append(row)
+            tuples.append(
+                (
+                    row_id,
+                    row.get("user_id"),
+                    row.get("project_id"),
+                    row.get("created_at"),
+                    json.dumps(row),
+                )
+            )
+
+        def run():
+            with self._lock:
+                with self._connect() as conn:
+                    conn.executemany(
+                        f'INSERT OR REPLACE INTO "{self.name}" (id, user_id, project_id, created_at, payload) VALUES (?, ?, ?, ?, ?)',
+                        tuples,
+                    )
+
+        await asyncio.to_thread(run)
+        return rows
+
+    async def update(self, query: Query, patch: dict) -> Optional[dict]:
+        def run():
+            updated = None
+            with self._lock:
+                with self._connect() as conn:
+                    rows = self._load_filtered(conn, query)
+                    for row in rows:
+                        row.update(copy.deepcopy(patch))
+                        conn.execute(
+                            f'UPDATE "{self.name}" SET user_id = ?, project_id = ?, created_at = ?, payload = ? WHERE id = ?',
+                            (
+                                row.get("user_id"),
+                                row.get("project_id"),
+                                row.get("created_at"),
+                                json.dumps(row),
+                                str(row["id"]),
+                            ),
+                        )
+                        updated = row
+            return updated
+
+        return await asyncio.to_thread(run)
+
+    async def delete(self, query: Query) -> int:
+        def run():
+            with self._lock:
+                with self._connect() as conn:
+                    rows = self._load_filtered(conn, query)
+                    if not rows:
+                        return 0
+                    ids = [(str(r["id"]),) for r in rows]
+                    conn.executemany(f'DELETE FROM "{self.name}" WHERE id = ?', ids)
+                    return len(ids)
+
+        return await asyncio.to_thread(run)
+
+    async def count(self, query: Query) -> int:
+        def run():
+            with self._lock:
+                with self._connect() as conn:
+                    return len(self._load_filtered(conn, query))
+
+        return await asyncio.to_thread(run)
+
+
 class SupabaseTable:
     """Thin async wrapper over the (synchronous) supabase-py client.
 
@@ -121,7 +304,8 @@ class SupabaseTable:
             self.meta_supported = False
             logger.warning(
                 "Table %s has no `meta` column; run backend/migrations/002_archon_agents.sql "
-                "to persist dependencies, verify commands and agent routing.", self.name
+                "to persist dependencies, verify commands and agent routing.",
+                self.name,
             )
 
     async def _write(self, fn, payload):
@@ -143,6 +327,7 @@ class SupabaseTable:
             if order:
                 q = q.order(order[0], desc=order[1])
             return q.range(offset, offset + limit - 1).execute().data or []
+
         return await asyncio.to_thread(run)
 
     async def find_one(self, query: Query) -> Optional[dict]:
@@ -152,6 +337,7 @@ class SupabaseTable:
     async def insert(self, doc: dict) -> dict:
         def run(payload):
             return self.client.table(self.name).insert(payload).execute()
+
         await self._write(run, self._strip_meta(doc))
         return doc
 
@@ -162,6 +348,7 @@ class SupabaseTable:
         def run(payload):
             # One request: the batch lands together or fails together.
             return self.client.table(self.name).insert(payload).execute()
+
         await self._write(run, [self._strip_meta(d) for d in docs])
         return docs
 
@@ -169,12 +356,14 @@ class SupabaseTable:
         def run(payload):
             q = self._filtered(self.client.table(self.name).update(payload), query)
             return q.execute()
+
         res = await self._write(run, self._strip_meta(patch))
         return (res.data or [None])[0]
 
     async def delete(self, query: Query) -> int:
         def run():
             return self._filtered(self.client.table(self.name).delete(), query).execute()
+
         res = await asyncio.to_thread(run)
         return len(res.data or [])
 
@@ -182,12 +371,14 @@ class SupabaseTable:
         def run():
             q = self._filtered(self.client.table(self.name).select("id", count="exact"), query)
             return q.limit(1).execute()
+
         res = await asyncio.to_thread(run)
         return res.count or 0
 
 
 class Database:
     def __init__(self):
+        self.backend = config.DATA_BACKEND
         if config.DATA_BACKEND == "supabase":
             from supabase import create_client
 
@@ -196,12 +387,27 @@ class Database:
             self.units = SupabaseTable(client, "ghostboard_tasks", has_meta=True)
             self.vault = SupabaseTable(client, "ghostboard_memory_docs")
             self.events = SupabaseTable(client, "ghostboard_ai_queries")
+            self.community_posts = MemoryTable("community_posts")
+            self.community_blueprints = MemoryTable("community_blueprints")
+            self.community_guilds = MemoryTable("community_guilds")
+        elif config.DATA_BACKEND == "sqlite":
+            lock = threading.Lock()
+            path = config.SQLITE_PATH
+            self.missions = SQLiteTable(path, "missions", lock)
+            self.units = SQLiteTable(path, "units", lock)
+            self.vault = SQLiteTable(path, "vault", lock)
+            self.events = SQLiteTable(path, "events", lock)
+            self.community_posts = SQLiteTable(path, "community_posts", lock)
+            self.community_blueprints = SQLiteTable(path, "community_blueprints", lock)
+            self.community_guilds = SQLiteTable(path, "community_guilds", lock)
         else:
             self.missions = MemoryTable("missions")
             self.units = MemoryTable("units")
             self.vault = MemoryTable("vault")
             self.events = MemoryTable("events")
-        self.backend = config.DATA_BACKEND
+            self.community_posts = MemoryTable("community_posts")
+            self.community_blueprints = MemoryTable("community_blueprints")
+            self.community_guilds = MemoryTable("community_guilds")
 
 
 db = Database()

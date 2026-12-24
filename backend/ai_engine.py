@@ -31,7 +31,7 @@ def _headers():
     return {
         "Authorization": f"Bearer {config.OPENROUTER_API_KEY}",
         "Content-Type": "application/json",
-        "X-Title": "Archon",
+        "X-Title": "Meridian",
     }
 
 
@@ -187,7 +187,7 @@ def _detect_domain(text: str) -> dict:
             "non_goals": [
                 "Custom identity provider hosting; integrate standard SAML 2.0 / OIDC identity providers (Okta, Entra ID, Google).",
                 "Deprecated password-only legacy flows without MFA or session rotation.",
-                "retroactive migration of deleted audit logs older than the configured retention window.",
+                "Retroactive migration of deleted audit logs older than the configured retention window.",
             ],
             "scenarios": [
                 "Enterprise IT admins configure SAML 2.0 metadata and SCIM provisioning tokens without breaking existing email sign-in.",
@@ -203,7 +203,7 @@ def _detect_domain(text: str) -> dict:
                 "End-to-end auth and regression test suites pass cleanly in CI.",
             ],
         }
-    if any(k in low for k in ("migrate", "migration", "fastify", "express", "refactor", "legacy", " parity", "zero downtime")):
+    if any(k in low for k in ("migrate", "migration", "fastify", "express", "refactor", "legacy", "parity", "zero downtime")):
         return {
             "kind": "migration",
             "module": "gateway",
@@ -263,7 +263,7 @@ def _detect_domain(text: str) -> dict:
         "non_goals": [
             "Unrelated third-party integrations not required for the primary operator workflow.",
             "Native mobile binaries; the web interface must remain responsive down to 375 px.",
-            " speculative background pipelines outside the core verified release scope.",
+            "Speculative background pipelines outside the core verified release scope.",
         ],
         "scenarios": [
             f"An authenticated user completes the primary {slug} workflow end-to-end in under two minutes.",
@@ -335,7 +335,7 @@ Deliver a verified, production-ready implementation of **{title}** built on **{s
 
 ## Risks & mitigations
 - **Parallel file collisions:** Mitigated by locking shared contracts in Wave 1 and assigning disjoint file globs in Wave 2.
-- **Security & secret drift:** Mitigated by running every returned branch diff through the Archon Review Gate prior to merge.
+- **Security & secret drift:** Mitigated by running every returned branch diff through the Meridian Review Gate prior to merge.
 """
 
 
@@ -439,7 +439,7 @@ def _mock_units(inp: dict) -> str:
                 "1. Read `AGENTS.md`, the mission specification charter, and linked Context Vault ADRs.\n"
                 f"2. Restrict file modifications strictly to: `{', '.join(files)}`.\n"
                 "3. Implement the cleanest solution satisfying every acceptance check below without altering sibling unit contracts.\n"
-                "4. Execute the verification commands and submit `git diff` to the Archon Review Gate.\n\n"
+                "4. Execute the verification commands and submit `git diff` to the Meridian Review Gate.\n\n"
                 "**Guardrails:** Never hardcode credentials, never concatenate raw SQL, and preserve `{error, message, request_id}` envelopes."
             ),
         })
@@ -638,7 +638,7 @@ def _mock_ask(inp: dict) -> str:
 def _mock_context(inp: dict) -> str:
     docs = inp.get("docs") or []
     mission = inp.get("mission") or {}
-    overview = mission.get("description") or mission.get("intent") or "Repository instructions compiled from the Archon Context Vault."
+    overview = mission.get("description") or mission.get("intent") or "Repository instructions compiled from the Meridian Context Vault."
     stack = ", ".join(mission.get("stack") or [])
     refs = "\n".join(f"- **{d.get('title')}** (`{d.get('source_type', 'text')}`)" for d in docs) or "- Add ADRs, API rules, or runbooks in Context Vault."
     extracted_rules = []
@@ -677,12 +677,12 @@ Compiled from {len(docs)} Context Vault document(s):
 ## Multi-agent execution guardrails
 - Never commit secrets, API keys, tokens, or `.env` files.
 - Never edit an already-applied database migration; create a new reversible migration file instead.
-- Do not modify files outside your assigned Archon work unit scope; escalate cross-cutting contract edits to Wave 1.
+- Do not modify files outside your assigned Meridian work unit scope; escalate cross-cutting contract edits to Wave 1.
 - Preserve typed JSON error envelopes (`{{error, message, request_id}}`) across all endpoints.
 
 ## Definition of done
 - Every verify command listed on the work unit passes on a clean checkout.
-- The Archon Review Gate returns `VERDICT: PASS` with zero critical or high-severity findings.
+- The Meridian Review Gate returns `VERDICT: PASS` with zero critical or high-severity findings.
 """
 
 

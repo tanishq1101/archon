@@ -43,12 +43,22 @@
 }
 
 @layer components {
+  /* Architectural Dot-Grid Drafting Paper Surface */
+  .grid-paper {
+    background-image: radial-gradient(rgba(13, 25, 21, 0.085) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .grid-paper-dark {
+    background-image: radial-gradient(rgba(204, 169, 106, 0.16) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
   /* Institutional Surfaces */
   .sheet {
-    @apply rounded-2xl border border-line bg-paper-50 shadow-card transition-shadow duration-300;
+    @apply rounded-2xl border border-line bg-paper-50 shadow-card transition-all duration-300;
   }
   .sheet-interactive {
-    @apply sheet hover:border-line-strong hover:shadow-card-hover;
+    @apply sheet hover:-translate-y-[1px] hover:border-line-strong hover:shadow-card-hover;
   }
   .sheet-head {
     @apply flex items-center justify-between gap-3 border-b border-line px-5 py-3.5;
@@ -107,8 +117,32 @@
     @apply rounded-md border border-line-strong bg-paper-100 px-1.5 py-0.5 font-mono text-[10px] leading-4 text-ink-3;
   }
 
+  /* Warm Champagne-Alabaster Shimmering Skeleton */
   .skeleton {
-    @apply animate-pulse rounded-2xl bg-paper-200/80;
+    @apply relative overflow-hidden rounded-2xl border border-line/60;
+    background: linear-gradient(
+      105deg,
+      #ece7dc 0%,
+      #ece7dc 36%,
+      #f8f5ec 50%,
+      #ece7dc 64%,
+      #ece7dc 100%
+    );
+    background-size: 220% 100%;
+    animation: shimmer 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  .skeleton-dark {
+    @apply relative overflow-hidden rounded-2xl border border-white/10;
+    background: linear-gradient(
+      105deg,
+      #10201a 0%,
+      #10201a 38%,
+      #1c362c 50%,
+      #10201a 62%,
+      #10201a 100%
+    );
+    background-size: 220% 100%;
+    animation: shimmer 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
   /* Subtle Editorial Image Hover Frame */
@@ -125,78 +159,78 @@
 }
 
 /* Editorial Markdown rendered from model output */
-.prose-archon {
+.prose-meridian {
   @apply text-[15px] leading-7 text-ink-2;
   counter-reset: section;
 }
-.prose-archon h1 {
+.prose-meridian h1 {
   @apply mb-3 mt-1 font-serif text-3xl font-normal tracking-tight text-ink;
 }
-.prose-archon h2 {
+.prose-meridian h2 {
   @apply mb-3 mt-9 flex items-baseline gap-3 border-b border-line-strong pb-2 font-mono text-[11.5px] font-medium uppercase tracking-[0.14em] text-ink;
   counter-increment: section;
 }
-.prose-archon h2::before {
+.prose-meridian h2::before {
   content: counter(section, decimal-leading-zero);
   @apply text-sig;
 }
-.prose-archon h3 {
+.prose-meridian h3 {
   @apply mb-2 mt-6 font-serif text-xl font-medium text-ink;
 }
-.prose-archon p {
+.prose-meridian p {
   @apply my-3.5;
 }
-.prose-archon ul {
+.prose-meridian ul {
   @apply my-3.5 space-y-1.5 pl-5;
   list-style: none;
 }
-.prose-archon ul > li {
+.prose-meridian ul > li {
   @apply relative;
 }
-.prose-archon ul > li::before {
+.prose-meridian ul > li::before {
   content: "";
   @apply absolute -left-4 top-[0.72em] h-1.5 w-1.5 rounded-full bg-sig;
 }
-.prose-archon ul.contains-task-list > li::before {
+.prose-meridian ul.contains-task-list > li::before {
   content: none;
 }
-.prose-archon ul.contains-task-list {
+.prose-meridian ul.contains-task-list {
   @apply pl-0;
 }
-.prose-archon ol {
+.prose-meridian ol {
   @apply my-3.5 list-decimal space-y-1.5 pl-6 marker:font-mono marker:text-[12px] marker:text-ink-3;
 }
-.prose-archon input[type="checkbox"] {
+.prose-meridian input[type="checkbox"] {
   @apply mr-2 translate-y-[2px] accent-forest;
 }
-.prose-archon strong {
+.prose-meridian strong {
   @apply font-semibold text-ink;
 }
-.prose-archon a {
+.prose-meridian a {
   @apply text-ink underline decoration-sig decoration-1 underline-offset-4 hover:text-sig-deep;
 }
-.prose-archon code {
+.prose-meridian code {
   @apply rounded-md bg-paper-100 px-1.5 py-0.5 font-mono text-[12.5px] text-ink;
 }
-.prose-archon pre {
+.prose-meridian pre {
   @apply my-4 overflow-x-auto rounded-xl border border-line bg-forest p-4 text-[12.5px] leading-6;
 }
-.prose-archon pre code {
+.prose-meridian pre code {
   @apply bg-transparent p-0 text-paper-100;
 }
-.prose-archon blockquote {
+.prose-meridian blockquote {
   @apply my-4 border-l-2 border-sig pl-4 font-serif text-base italic text-ink-3;
 }
-.prose-archon table {
+.prose-meridian table {
   @apply my-4 w-full text-left text-sm;
 }
-.prose-archon th {
+.prose-meridian th {
   @apply border-b border-line-strong py-2.5 pr-4 font-mono text-[11px] font-medium uppercase tracking-wider text-ink;
 }
-.prose-archon td {
+.prose-meridian td {
   @apply border-b border-line py-2.5 pr-4;
 }
-.prose-archon hr {
+.prose-meridian hr {
   @apply my-6 border-line;
 }
 

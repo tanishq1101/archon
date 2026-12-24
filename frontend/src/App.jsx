@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
-import { Spinner } from "@/components/common/States";
+import { MeridianLoader } from "@/components/common/Loaders";
 import Landing from "@/pages/Landing";
 
 const AuthPage = lazy(() => import("@/pages/AuthPage"));
@@ -19,16 +19,6 @@ const ReviewGate = lazy(() => import("@/pages/app/ReviewGate"));
 const Community = lazy(() => import("@/pages/app/Community"));
 const Blueprints = lazy(() => import("@/pages/app/Blueprints"));
 const Guilds = lazy(() => import("@/pages/app/Guilds"));
-
-function FullScreenLoader() {
-  return (
-    <div className="grid min-h-screen place-items-center bg-paper text-ink">
-      <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
-        <Spinner className="h-4 w-4 text-sig" /> Preparing Archon Workspace
-      </div>
-    </div>
-  );
-}
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -60,7 +50,7 @@ function ScrollManager() {
 function Protected({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <FullScreenLoader />;
+  if (loading) return <MeridianLoader label="Verifying operator session" />;
   if (!user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />;
   return children;
 }
@@ -69,7 +59,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ScrollManager />
-      <Suspense fallback={<FullScreenLoader />}>
+      <Suspense fallback={<MeridianLoader />}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/sign-in/*" element={<AuthPage mode="sign-in" />} />

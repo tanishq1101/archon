@@ -1,6 +1,6 @@
-# Archon: Product Requirements
+# Meridian: Product Requirements
 
-_Last revised 2026-12. Supersedes the GhostBoard / "Archon AI" blueprint-generator PRD._
+_Last revised 2026-12. Supersedes the GhostBoard / Archon blueprint-generator PRD._
 
 ## Why the old product was retired
 
@@ -18,7 +18,7 @@ agents, Copilot's agent, Gemini CLI), and the failure modes moved:
 
 ## Product
 
-Archon is mission control for AI coding agents. It plans and gates agent work; it does not execute it.
+Meridian is mission control for AI coding agents. It plans and gates agent work; it does not execute it.
 
 | Capability | Requirement |
 | --- | --- |
@@ -45,8 +45,8 @@ without losing control of scope and quality.
 ## Architecture
 
 - Frontend: Vite, React 19, Tailwind, Framer Motion, react-three-fiber hero (lazy loaded), Clerk.
-- Backend: FastAPI, Supabase Postgres, Clerk JWKS verification, OpenRouter with fallback models.
-- Dev modes: in-memory storage and a deterministic mock model when credentials are missing, refused in
+- Backend: FastAPI, SQLite (local persistent default) or Supabase Postgres, Clerk JWKS verification, OpenRouter with fallback models.
+- Dev modes: persistent SQLite (or in-memory for tests) and a deterministic mock model when credentials are missing, refused in
   production.
 - Storage reuses the original `ghostboard_*` tables plus a `meta` jsonb column (migration 002).
 

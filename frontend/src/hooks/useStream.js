@@ -1,16 +1,19 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE } from "@/lib/env";
 import { getToken } from "@/lib/api";
 
 /**
  * POSTs to a streaming endpoint and accumulates OpenAI-style SSE deltas.
  * Non-delta JSON events (e.g. {"sources": [...]}) are passed to `onMeta`.
+ * Automatically aborts active streams on unmount.
  */
 export function useStream() {
   const [output, setOutput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const run = useCallback(async (endpoint, payload, { onMeta } = {}) => {
     abortRef.current?.abort();

@@ -24,6 +24,7 @@ import { useStream } from "@/hooks/useStream";
 import { VAULT_KINDS } from "@/lib/constants";
 import { download, slug, timeAgo } from "@/lib/format";
 import Markdown from "@/components/common/Markdown";
+import { AuditScanLoader } from "@/components/common/Loaders";
 import SegmentedTabs from "@/components/common/SegmentedTabs";
 import Confirm from "@/components/common/Confirm";
 import { EmptyState, ErrorNote, PageHeader, Spinner } from "@/components/common/States";
@@ -260,7 +261,16 @@ function AskPanel({ onOpenSource }) {
                   </div>
                 )}
                 <ErrorNote>{ask.error}</ErrorNote>
-                {ask.output ? <Markdown streaming={ask.streaming}>{ask.output}</Markdown> : ask.streaming && <div className="skeleton h-28" />}
+                {ask.output ? (
+                  <Markdown streaming={ask.streaming}>{ask.output}</Markdown>
+                ) : (
+                  ask.streaming && (
+                    <AuditScanLoader
+                      label="Querying Context Vault"
+                      sub="Ranking ADR & convention citations…"
+                    />
+                  )
+                )}
               </div>
             )}
           </>
@@ -330,6 +340,13 @@ function AgentsPanel({ missions, onSaved }) {
             </div>
           )}
         </>
+      ) : gen.streaming ? (
+        <div className="p-6 md:p-8">
+          <AuditScanLoader
+            label="Compiling AGENTS.md Charter"
+            sub="Synthesizing ADRs, API contracts, and runbooks…"
+          />
+        </div>
       ) : (
         <div className="grid place-items-center px-6 py-20 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest text-sig-light">
@@ -394,7 +411,7 @@ export default function Vault() {
   const exportAll = async () => {
     try {
       const res = await api.get("/vault/export", { responseType: "text" });
-      download("archon-context-vault.md", res.data);
+      download("meridian-context-vault.md", res.data);
       toast.success("Exported Context Vault archive");
     } catch (err) {
       toast.error(errorMessage(err));
@@ -447,7 +464,22 @@ export default function Vault() {
       {tab === "agents" && <AgentsPanel missions={missions} onSaved={reload} />}
       {tab === "docs" &&
         (loading && !docs.length ? (
-          <div className="skeleton h-96" />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[360px_minmax(0,1fr)]" aria-busy="true">
+            <div className="space-y-3">
+              <div className="skeleton h-10 rounded-full" />
+              <div className="flex gap-1.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="skeleton h-6 w-16 rounded-full" />
+                ))}
+              </div>
+              <div className="space-y-2.5 pt-1">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="skeleton h-16" />
+                ))}
+              </div>
+            </div>
+            <div className="skeleton h-[440px]" />
+          </div>
         ) : !docs.length ? (
           <EmptyState
             icon={BookOpenCheck}

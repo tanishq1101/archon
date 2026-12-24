@@ -1,12 +1,11 @@
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { SignIn, SignUp } from "@clerk/react";
 import Logo from "@/components/common/Logo";
 import { useAuth } from "@/context/AuthContext";
-import { DEMO_MODE, } from "@/lib/env";
-import { SHOWCASE_VIDEOS } from "@/lib/constants";
+import { DEMO_MODE } from "@/lib/env";
 
 const clerkElements = {
   rootBox: "w-full",
@@ -26,12 +25,16 @@ function DemoPanel() {
   return (
     <div className="sheet p-7 sm:p-9">
       <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-sig-tint px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.14em] text-sig-deep">
-        <ShieldCheck className="h-3.5 w-3.5" /> Local Operator Access
+        <ShieldCheck className="h-3.5 w-3.5" /> Local Workspace Session
       </div>
-      <h1 className="title text-[38px] text-ink">Enter the Collective</h1>
+      <h1 className="title text-[38px] text-ink">Enter Meridian</h1>
       <p className="mt-3 text-[14.5px] leading-7 text-ink-3">
-        No Clerk key is configured in this local environment, so Archon opens directly with a local demo operator
-        session. Configure <code className="rounded bg-paper-100 px-1.5 py-0.5 font-mono text-[12px] text-ink">VITE_CLERK_PUBLISHABLE_KEY</code> for production accounts.
+        No Clerk key is configured in this local environment, so Meridian opens directly with a local persistent
+        workspace session backed by SQLite. Configure{" "}
+        <code className="rounded bg-paper-100 px-1.5 py-0.5 font-mono text-[12px] text-ink">
+          VITE_CLERK_PUBLISHABLE_KEY
+        </code>{" "}
+        for multi-user production authentication.
       </p>
       <button className="btn-primary mt-8 h-12 w-full text-[14.5px]" onClick={() => navigate("/app")}>
         Continue to Workspace <ArrowRight className="h-4 w-4" />
@@ -53,29 +56,46 @@ export default function AuthPage({ mode }) {
   return (
     <div className="grid min-h-screen bg-paper lg:grid-cols-[1.15fr_1fr]">
       <div className="relative hidden overflow-hidden bg-forest-deep lg:flex lg:flex-col">
-        <video
-          src={SHOWCASE_VIDEOS.hero.src}
-          poster={SHOWCASE_VIDEOS.hero.poster}
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
+        <img
+          src="/images/meridian-control-plane.jpg"
+          alt="Meridian control plane architecture"
+          className="absolute inset-0 h-full w-full animate-slow-pan object-cover opacity-50"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-forest-deep via-forest-deep/45 to-forest-deep/65" />
+        <div className="absolute inset-0 bg-gradient-to-t from-forest-deep via-forest-deep/55 to-forest-deep/75" />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-20"
+          style={{
+            backgroundImage:
+              "radial-gradient(rgba(204,169,106,0.45) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
+          }}
+        />
 
         <div className="relative z-10 flex items-center justify-between px-10 py-7">
           <Logo live dark />
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">Private Console</span>
+          <span className="rounded-full border border-sig/35 bg-forest-deep/75 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light backdrop-blur-md">
+            Private Console
+          </span>
         </div>
 
         <div className="relative z-10 mt-auto px-10 pb-12">
           <div className="mb-4 h-px w-12 bg-sig-light" />
           <p className="display max-w-lg text-[42px] text-paper-50">
-            A unit is complete when its checks pass, <span className="italic text-sig-light">never on an agent&apos;s word alone.</span>
+            A unit is complete when its checks pass,{" "}
+            <span className="italic text-sig-light">never on an agent&apos;s word alone.</span>
           </p>
-          <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.16em] text-paper-300/75">
-            Archon Governance Standard · Edition IV
+          <div className="mt-6 flex flex-wrap gap-2">
+            {["Context Vault ADRs", "Zero-Collision DAG", "Deterministic Review Gate"].map((item) => (
+              <span
+                key={item}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-forest-deep/75 px-3 py-1 font-mono text-[10.5px] text-paper-200 backdrop-blur-md"
+              >
+                <CheckCircle2 className="h-3 w-3 text-go-light" /> {item}
+              </span>
+            ))}
+          </div>
+          <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.16em] text-paper-300/75">
+            Meridian Governance Standard · Edition IV
           </p>
         </div>
       </div>
@@ -92,7 +112,7 @@ export default function AuthPage({ mode }) {
         >
           <div className="mb-5 flex items-center gap-2.5">
             <span className="h-px w-6 bg-sig" />
-            <span className="label text-sig-deep">{mode === "sign-up" ? "Membership Application" : "Member Sign In"}</span>
+            <span className="label text-sig-deep">{mode === "sign-up" ? "Workspace Registration" : "Operator Sign In"}</span>
           </div>
           {DEMO_MODE ? (
             <DemoPanel />

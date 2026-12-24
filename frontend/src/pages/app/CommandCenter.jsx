@@ -24,6 +24,7 @@ import { useResource } from "@/hooks/useResource";
 import { CountUp, Meter } from "@/components/common/Numbers";
 import { AgentTag, PhaseBadge, RiskBadge } from "@/components/common/Badges";
 import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
+import { DashboardSkeleton } from "@/components/common/Loaders";
 import { AGENTS, STATUSES, WORKFLOW_STEPS } from "@/lib/constants";
 import { formatTokens, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -149,7 +150,7 @@ function WorkflowPipelineStrip() {
   return (
     <div className="sheet overflow-hidden">
       <div className="sheet-head bg-paper-100/65">
-        <span className="label text-ink">How Archon Works · 5-Step Engineering Pipeline</span>
+        <span className="label text-ink">How Meridian Works · 5-Step Engineering Pipeline</span>
         <span className="font-mono text-[10.5px] text-ink-3">Click any stage to jump directly</span>
       </div>
       <div className="grid divide-y divide-line sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
@@ -316,9 +317,9 @@ export default function CommandCenter() {
   // Auto-populate the 3 realistic demo missions once in local demo mode if the workspace starts completely empty
   useEffect(() => {
     if (!DEMO_MODE || loading || !data || autoSeededRef.current) return;
-    if (data.missions === 0 && !sessionStorage.getItem("archon_demo_autoseeded")) {
+    if (data.missions === 0 && !sessionStorage.getItem("meridian_demo_autoseeded")) {
       autoSeededRef.current = true;
-      sessionStorage.setItem("archon_demo_autoseeded", "1");
+      sessionStorage.setItem("meridian_demo_autoseeded", "1");
       seedWorkspace("all", true);
     }
   }, [loading, data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -344,8 +345,15 @@ export default function CommandCenter() {
   const reviews = data?.reviews || {};
   const reviewTotal = (reviews.PASS || 0) + (reviews["NEEDS CHANGES"] || 0) + (reviews.FAIL || 0);
   const tape = STATUSES.flatMap((s) => Array.from({ length: units[s.id] || 0 }, () => s));
-  const runtime = data?.runtime || { data: "memory", ai: "mock", model: "local-deterministic", auth: "demo" };
+  const runtime = data?.runtime || { data: "sqlite", ai: "mock", model: "local-deterministic", auth: "demo" };
   const reviewCandidate = data?.attention?.in_review?.[0];
+
+  const storageLabel =
+    runtime.data === "supabase"
+      ? "Supabase Postgres (RLS)"
+      : runtime.data === "sqlite"
+        ? "SQLite (Persistent Local)"
+        : "In-Memory Dev Store";
 
   const filteredActivity = useMemo(() => {
     const list = data?.activity || [];
@@ -387,7 +395,7 @@ export default function CommandCenter() {
           </span>
           <span className="flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
             <Database className="h-3.5 w-3.5 text-sig-deep" />
-            Storage: <strong className="text-ink">{runtime.data === "supabase" ? "Supabase Postgres (RLS)" : "Local Dev Store"}</strong>
+            Storage: <strong className="text-ink">{storageLabel}</strong>
           </span>
           <span className="flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
             <Cpu className="h-3.5 w-3.5 text-sig-deep" />
@@ -414,11 +422,7 @@ export default function CommandCenter() {
       <WorkflowPipelineStrip />
 
       {(loading && !data) || seeding ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="skeleton h-36" />
-          ))}
-        </div>
+        <DashboardSkeleton />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -534,7 +538,7 @@ export default function CommandCenter() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Link to="/app/community" className="sheet-interactive group flex items-center gap-4 p-4">
                   <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-forest-deep">
-                    <img src="/images/archon-agent-dispatch.jpg" alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <img src="/images/meridian-agent-dispatch.jpg" alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-sig-deep">
@@ -546,14 +550,14 @@ export default function CommandCenter() {
                 </Link>
                 <Link to="/app/guilds" className="sheet-interactive group flex items-center gap-4 p-4">
                   <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-forest-deep">
-                    <img src="/images/archon-dag-sculpture.jpg" alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <img src="/images/meridian-dag-sculpture.jpg" alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-go">
                       <Users className="h-3.5 w-3.5" /> 6 Working Groups
                     </div>
                     <div className="mt-0.5 font-serif text-lg text-ink">Join Domain Groups</div>
-                    <div className="text-[12px] text-ink-3">6,455 engineers &amp; maintainers</div>
+                    <div className="text-[12px] text-ink-3">Systems, security, docs &amp; UI teams</div>
                   </div>
                 </Link>
               </div>
@@ -563,7 +567,7 @@ export default function CommandCenter() {
             <div className="space-y-6">
               <div className="sheet overflow-hidden">
                 <div className="relative h-40 overflow-hidden bg-forest-deep">
-                  <img src="/images/archon-review-gate.jpg" alt="Review Gate" className="h-full w-full object-cover opacity-90" />
+                  <img src="/images/meridian-review-gate.jpg" alt="Review Gate" className="h-full w-full object-cover opacity-90" />
                   <div className="absolute inset-0 bg-gradient-to-t from-forest-deep via-forest-deep/35 to-transparent" />
                   <div className="absolute bottom-3.5 left-5 right-5">
                     <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">

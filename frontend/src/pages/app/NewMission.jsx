@@ -97,7 +97,7 @@ export default function NewMission() {
       <PageHeader
         eyebrow={draft ? "Cloned From Collective Blueprint" : "Step 02 · Author Mission Charter"}
         title="What should exist when this ships?"
-        description="Pick one of the complete production sample templates below or write your own brief. Archon compiles a Vault-grounded Specification Charter and a parallel DAG work graph."
+        description="Pick one of the complete production sample templates below or write your own brief. Meridian compiles a Vault-grounded Specification Charter and a parallel DAG work graph."
       />
 
       {/* 1-Click Complete Sample Templates Bar */}
@@ -326,7 +326,7 @@ export default function NewMission() {
         <aside className="space-y-6 xl:sticky xl:top-20 xl:self-start">
           <div className="sheet overflow-hidden">
             <div className="relative h-32 overflow-hidden bg-forest-deep">
-              <img src="/images/archon-control-plane.jpg" alt="" className="h-full w-full object-cover opacity-85" />
+              <img src="/images/meridian-control-plane.jpg" alt="" className="h-full w-full object-cover opacity-85" />
               <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/90 via-forest-deep/40 to-transparent" />
               <div className="absolute bottom-3 left-5 right-5 flex items-center justify-between">
                 <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">Charter Preview</span>

@@ -26,15 +26,15 @@ const CHAPTERS = [
     id: "overview",
     num: "01",
     tab: "Overview",
-    eyebrow: "Archon · Engineering Control Plane for AI Coding Agents",
+    eyebrow: "Meridian · Engineering Control Plane for AI Coding Agents",
     headline: (
       <>
         Plan, dispatch, and verify{" "}
         <span className="italic text-sig-light">parallel</span> coding agents.
       </>
     ),
-    body: "Claude Code, Codex CLI, and Cursor write code fast—but collide when editing shared repositories without a common contract or merge proof. Archon plans the spec, assigns collision-free task waves, and audits every returned diff.",
-    howToTitle: "How Archon Orchestrates Delivery",
+    body: "Claude Code, Codex CLI, and Cursor write code fast—but collide when editing shared repositories without a common contract or merge proof. Meridian plans the spec, assigns collision-free task waves, and audits every returned diff.",
+    howToTitle: "How Meridian Orchestrates Delivery",
     howToSteps: [
       "Ground a plain-English goal in your Context Vault ADRs & AGENTS.md",
       "Decompose into parallel DAG waves with strict per-unit file ownership",
@@ -55,7 +55,7 @@ const CHAPTERS = [
         <span className="italic text-sig-light">grounded</span> charter.
       </>
     ),
-    body: "Store Architecture Decision Records, API error envelopes, and security runbooks in the Context Vault. Archon retrieves matching standards and compiles a checkable Specification Charter plus one repository AGENTS.md.",
+    body: "Store Architecture Decision Records, API error envelopes, and security runbooks in the Context Vault. Meridian retrieves matching standards and compiles a checkable Specification Charter plus one repository AGENTS.md.",
     howToTitle: "What Stage 01 Produces",
     howToSteps: [
       "BM25-ranked citations straight from your team's Context Vault records",
@@ -77,7 +77,7 @@ const CHAPTERS = [
         <span className="italic text-sig-light">zero-collision</span> waves.
       </>
     ),
-    body: "Archon breaks your charter into 6–12 dependency-ordered work units. Units in the same wave own disjoint file globs, explicit verify commands, and upfront token caps—eliminating merge conflicts by construction.",
+    body: "Meridian breaks your charter into 6–12 dependency-ordered work units. Units in the same wave own disjoint file globs, explicit verify commands, and upfront token caps—eliminating merge conflicts by construction.",
     howToTitle: "What Stage 02 Produces",
     howToSteps: [
       "Cycle-free DAG grouped into parallel execution waves & critical path",
@@ -99,7 +99,7 @@ const CHAPTERS = [
         <span className="italic text-sig-light">word alone</span>.
       </>
     ),
-    body: "Paste any git diff or agent snippet into the Review Gate. Archon checks every acceptance criterion against changed lines, flags leaked secrets, raw SQL concatenation, and out-of-scope edits, and stamps PASS or FAIL.",
+    body: "Paste any git diff or agent snippet into the Review Gate. Meridian checks every acceptance criterion against changed lines, flags leaked secrets, raw SQL concatenation, and out-of-scope edits, and stamps PASS or FAIL.",
     howToTitle: "What Stage 03 Produces",
     howToSteps: [
       "Criterion-by-criterion diff verification with line-level evidence",
@@ -155,7 +155,7 @@ export default function HeroScrollShowcase({ metrics }) {
     <section
       id="hero-3d"
       className="relative flex min-h-[94svh] flex-col justify-between overflow-hidden bg-forest-deep text-paper-50"
-      aria-label="Archon Platform Overview and Interactive 3D Architecture"
+      aria-label="Meridian Platform Overview and Interactive 3D Architecture"
     >
       {/* Atmospheric depth lighting */}
       <div
@@ -223,8 +223,8 @@ export default function HeroScrollShowcase({ metrics }) {
             href="#walkthrough-film"
             className="inline-flex items-center gap-2 rounded-full border border-sig/40 bg-forest-deep/80 px-4 py-1.5 font-mono text-[10.5px] uppercase tracking-wider text-sig-light backdrop-blur-md transition-colors hover:border-sig-light hover:text-paper-50"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-go-light" />
-            Fullscreen Live Walkthrough Below
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-go-light" />
+            Interactive System Walkthrough Below
             <ArrowDown className="h-3 w-3" />
           </a>
         </div>
@@ -256,7 +256,7 @@ export default function HeroScrollShowcase({ metrics }) {
                 </p>
 
                 {/* Structured Operator Pipeline Card */}
-                <div className="mt-5 rounded-2xl border border-white/15 bg-forest-deep/88 p-4 backdrop-blur-md">
+                <div className="mt-5 rounded-2xl border border-white/15 bg-forest-deep/88 p-4 shadow-panel backdrop-blur-md">
                   <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
                     <span className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-sig-light">
                       <active.icon className="h-3.5 w-3.5" /> {active.howToTitle}
@@ -353,16 +353,15 @@ export default function HeroScrollShowcase({ metrics }) {
         <div className="pointer-events-auto border-t border-white/15 pt-4">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
-              ["Active Builders", metrics.builders, "across 6 engineering guilds"],
-              ["Verified Blueprints", metrics.blueprints, "1-click mission templates"],
-              ["Gated Merges", metrics.verified_merges, "zero file-scope collisions"],
-              ["First-Pass Rate", 89, "% acceptance check parity"],
+              ["Community Members", metrics.builders, `across ${metrics.active_guilds || 6} working groups`],
+              ["Shared Blueprints", metrics.blueprints, "1-click mission templates"],
+              ["Cloned & Verified", metrics.verified_merges, "zero file-scope collisions"],
+              ["Engineering Dispatches", metrics.posts || 6, "field guides & post-mortems"],
             ].map(([label, val, sub]) => (
               <div key={label}>
                 <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-paper-300/70">{label}</div>
                 <div className="mt-0.5 font-serif text-[26px] leading-none text-paper-50 md:text-[32px]">
                   <CountUp value={val} />
-                  {label === "First-Pass Rate" && <span className="text-[18px] text-sig-light">%</span>}
                 </div>
                 <div className="mt-0.5 text-[11px] text-paper-300/65">{sub}</div>
               </div>

@@ -1,12 +1,12 @@
-# Archon
+# Meridian
 
-Mission control for AI coding agents.
+Engineering control plane for AI coding agents.
 
-Coding agents (Claude Code, Codex CLI, Cursor agents, Copilot's agent, Gemini CLI, Aider) are now good at
-executing a well-scoped task and bad at three things around it: knowing what "done" means, knowing what the
-other agents are touching, and proving their change is safe to merge. Archon is the layer that handles those
-three things. It does not run agents itself; it plans the work, hands each agent a precise brief, and gates
-what comes back.
+Coding agents (Claude Code, Codex CLI, Cursor agents, Copilot's agent, Gemini CLI, Aider) are now strong at
+executing a well-scoped task and weak at three things around it: knowing what "done" means, knowing what
+other agents are touching, and proving their change is safe to merge. Meridian is the layer that handles
+those three things. It does not run agents itself; it plans the work, hands each agent a precise brief, and
+gates what comes back.
 
 ```
 intent ──► spec ──► work graph ──► agents ──► review gate ──► merged
@@ -14,7 +14,7 @@ intent ──► spec ──► work graph ──► agents ──► review gat
               └──────── context vault ────────────┘
 ```
 
-| Step | What Archon produces |
+| Step | What Meridian produces |
 | --- | --- |
 | **Spec** | A mission spec with objective, non-goals, constraints, interfaces, risks and checkable acceptance criteria. Grounded on your Context Vault. |
 | **Work graph** | A DAG of agent-sized units. Each unit has a brief, files in scope, acceptance checks, verify commands, a suggested agent, a risk level and a token estimate. Units are grouped into parallel waves and the critical path is highlighted. |
@@ -43,22 +43,23 @@ unit drawer. Units also record `started_at` and `completed_at`, so the drawer sh
 - **Frontend:** Vite 7, React 19, React Router 7, Tailwind CSS 3, Framer Motion, three.js with
   `@react-three/fiber` / `drei` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`). Type is
   Newsreader (display), Plus Jakarta Sans (UI) and JetBrains Mono, loaded from Google Fonts in `index.html`.
-- **Backend:** FastAPI, Supabase (Postgres), Clerk JWT verification (RS256 via JWKS), OpenRouter for model
-  calls with fallback models, slowapi rate limiting, structlog.
+- **Backend:** FastAPI, SQLite (zero-config local persistence) or Supabase (Postgres with RLS), Clerk JWT
+  verification (RS256 via JWKS), OpenRouter for model calls with fallback models, slowapi rate limiting,
+  structlog.
 
 The 3D scene (an isometric model of a work graph executing, with a review gate at the end) is lazy
 loaded on the landing page only. The console and sign-in pages never download three.js.
 
-Visual language: warm alabaster surfaces, a deep forest rail, and one brushed-bronze signal colour for
-anything live or on the critical path. Units are drawn as strips with a status bar on the left edge.
+Visual language: warm alabaster surfaces, a deep forest rail, and brushed-bronze signal accents for
+live work and the critical path. Units are drawn as strips with a status bar on the left edge.
 
 ---
 
 ## Run it locally in two minutes (no accounts needed)
 
-With no Supabase, Clerk or OpenRouter credentials, the backend falls back to in-memory storage and a
-deterministic mock model, and the frontend signs you in as a local demo operator. This only works outside
-production.
+With no Supabase, Clerk or OpenRouter credentials, the backend persists everything locally in SQLite
+(`backend/.data/meridian.db`) and runs a domain-aware deterministic engine, while the frontend opens
+a local workspace session. This only works outside production.
 
 ```bash
 # Backend (from the repo root)
@@ -75,9 +76,6 @@ npm run dev          # http://localhost:5173, proxies /api to :8000
 
 Or run both with `./scripts/start.sh`.
 
-Mock mode is useful for UI work and tests. It always produces the same 9-unit plan and a heuristic review, so
-do not judge output quality from it.
-
 ---
 
 ## Configuration
@@ -92,7 +90,8 @@ do not judge output quality from it.
 | `OPENROUTER_API_KEY` | Model access. |
 | `AI_MODEL` | Primary model, default `google/gemini-2.5-flash`. |
 | `AI_FALLBACK_MODELS` | Comma-separated models tried in order when the primary fails. |
-| `DATA_BACKEND` | `supabase` or `memory`. Defaults to `memory` when Supabase is not configured (dev only). |
+| `DATA_BACKEND` | `supabase`, `sqlite`, or `memory`. Defaults to `sqlite` locally when Supabase is not configured. |
+| `SQLITE_PATH` | Optional path to local SQLite file (default `backend/.data/meridian.db`). |
 | `AI_PROVIDER` | `openrouter` or `mock`. Defaults to `mock` when no OpenRouter key is set (dev only). |
 | `CORS_ORIGINS` | Comma-separated extra origins. Localhost dev ports are allowed outside production. |
 
@@ -100,12 +99,12 @@ do not judge output quality from it.
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_CLERK_PUBLISHABLE_KEY` | Enables Clerk sign-in. Empty means demo mode. |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Enables Clerk sign-in. Empty means local workspace mode. |
 | `VITE_BACKEND_URL` | API origin. Empty means same origin. |
 
 The legacy `REACT_APP_*` names are still read, so an existing deployment keeps working.
 
-### Database
+### Database (Production Supabase)
 
 Run both migrations in the Supabase SQL editor, in order:
 
@@ -113,7 +112,7 @@ Run both migrations in the Supabase SQL editor, in order:
 2. `backend/migrations/002_archon_agents.sql` adds the `meta` jsonb column that stores unit keys,
    dependencies, files, acceptance checks, verify commands, agent routing and review verdicts.
 
-Archon reuses the existing table names so old data survives the upgrade:
+Meridian preserves the existing Supabase table names so live data survives upgrades cleanly:
 
 | Table | Holds |
 | --- | --- |
@@ -121,9 +120,6 @@ Archon reuses the existing table names so old data survives the upgrade:
 | `ghostboard_tasks` | Work units (`sprint` is the wave, `priority` the risk, `story_points` the complexity) |
 | `ghostboard_memory_docs` | Context vault documents |
 | `ghostboard_ai_queries` | Activity log |
-
-If migration 002 has not run yet, writes still succeed without the `meta` column, but dependencies and
-review verdicts are not persisted.
 
 ---
 
@@ -134,27 +130,29 @@ All routes need `Authorization: Bearer <Clerk session token>`. Interactive docs 
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` `POST` | `/api/missions` | List with progress, or create from intent. |
-| `GET` `PUT` `DELETE` | `/api/missions/{id}` | Detail returns `{mission, units, critical_path}`. |
+| `GET` `PUT` `DELETE` | `/api/missions/{id}` | Detail returns `{mission, units, critical_path, collisions}`. |
 | `GET` | `/api/missions/{id}/handoff` | Markdown handoff for agents. |
+| `POST` | `/api/missions/{id}/dispatch-wave` | Advance ready wave units to active and return a wave handoff. |
+| `POST` | `/api/missions/{id}/duplicate` | Clone mission charter and reset unit statuses/timestamps. |
 | `GET` `POST` | `/api/units` | `?mission_id=` filter. |
 | `PATCH` `DELETE` | `/api/units/{id}` | Dependency edits that would create a cycle return `422`. |
 | `GET` `POST` `PUT` `DELETE` | `/api/vault` | Context documents. |
 | `POST` | `/api/vault/search` | Ranked retrieval. |
 | `POST` | `/api/ai/spec` | SSE. Streams the mission spec and saves it. |
 | `POST` | `/api/ai/decompose` | JSON. Builds the work graph from the spec. |
-| `POST` | `/api/ai/review` | SSE. Review gate verdict. |
+| `POST` | `/api/ai/review` | SSE. Review gate verdict + autonomy policy transition. |
 | `POST` | `/api/ai/ask` | SSE. Vault answer with citations. |
 | `POST` | `/api/ai/context-file` | SSE. Compiles `AGENTS.md`. |
 | `POST` | `/api/ai/refine` | SSE. Tightens a rough intent. |
 | `GET` | `/api/stats` | Command center numbers and activity. |
-| `GET` | `/api/health` | Liveness plus a cached storage probe. `503` with `status: DEGRADED` when the database is unreachable. |
+| `GET` | `/api/health` | Liveness plus cached storage probe (`503` when degraded). |
 
 ---
 
 ## Tests and build
 
 ```bash
-pytest backend/tests          # runs in-process with memory storage and the mock model
+pytest backend/tests          # runs in-process with memory storage + SQLite persistence test
 cd frontend && npm run build  # outputs frontend/dist
 ```
 
@@ -167,19 +165,19 @@ single-process deploy. On Vercel the frontend and backend run as two services (s
 
 ```
 backend/
-  server.py            app, middleware, static frontend
-  config.py            env parsing and dev fallbacks
-  database.py          Supabase and in-memory tables behind one async API
-  graph.py             cycle breaking, waves, critical path
+  server.py            app, security headers, middleware, static frontend
+  config.py            env parsing and dev fallbacks (SQLite default locally)
+  database.py          Supabase, SQLite, and in-memory tables behind one async API
+  graph.py             cycle breaking, waves, critical path, collision detection
   policy.py            autonomy rules applied to review verdicts
   retrieval.py         BM25-style ranking for the vault
-  ai_engine.py         OpenRouter streaming with fallback, plus the mock provider
+  ai_engine.py         OpenRouter streaming with fallback, plus domain-aware local engine
   prompts.py           spec, decompose, review, ask and AGENTS.md prompts
-  routers/             missions, units, vault, ai, stats
+  routers/             missions, units, vault, ai, stats, community
   migrations/          SQL to run in Supabase
   tests/
 frontend/
   src/pages/           Landing, auth, legal, and the app pages
-  src/components/      three/ (3D hero), mission/ (graph, board, drawer), layout/, common/
+  src/components/      three/ (3D hero), landing/, mission/ (graph, board, drawer), layout/, common/
   src/lib/             api client, constants, graph layout, formatting
 ```

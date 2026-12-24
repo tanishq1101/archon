@@ -8,6 +8,7 @@ import { useResource } from "@/hooks/useResource";
 import { PhaseBadge } from "@/components/common/Badges";
 import { Meter } from "@/components/common/Numbers";
 import { EmptyState, ErrorNote, PageHeader, Spinner } from "@/components/common/States";
+import { CardGridSkeleton } from "@/components/common/Loaders";
 import { EDITORIAL_GALLERY, PHASES } from "@/lib/constants";
 import { formatTokens, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -102,17 +103,13 @@ export default function Missions() {
       </div>
 
       {loading && !missions.length ? (
-        <div className="grid gap-5 md:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="skeleton h-48" />
-          ))}
-        </div>
+        <CardGridSkeleton count={4} cols="md:grid-cols-2" />
       ) : !missions.length ? (
         <EmptyState
           icon={Rocket}
           image="/images/hero-atrium.jpg"
           title="No missions launched yet"
-          body="Describe an outcome in plain language, clone a verified blueprint from the Collective, or load a full sample mission to explore Archon immediately."
+          body="Describe an outcome in plain language, clone a verified blueprint from the Collective, or load a full sample mission to explore Meridian immediately."
           action={
             <div className="flex flex-wrap gap-3">
               <Link to="/app/missions/new" className="btn-primary">

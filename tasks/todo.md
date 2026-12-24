@@ -1,4 +1,4 @@
-# Archon: open work
+# Meridian: open work
 
 ## Before production
 - [ ] Run `backend/migrations/002_archon_agents.sql` in Supabase (after `001_enable_rls.sql`).
@@ -15,11 +15,11 @@
 - [ ] Track actual token use per unit and compare with the estimate.
 - [ ] Shared workspaces with roles.
 
-## Done in the Archon rebuild
-- [x] New purpose: spec → work graph → review gate for AI coding agents, replacing the blueprint generator.
+## Done in the Meridian 2.1 release
+- [x] Rebranded full-stack control plane, brand crest, assets, API metadata, and documentation to Meridian.
+- [x] Added persistent SQLite (WAL) local storage backend for missions, units, vault, and community tables.
 - [x] Backend rewritten around missions, units, vault, review; cycle-safe dependency graph with waves and
-      critical path; tenant isolation tests.
-- [x] In-memory storage and mock model for local development and CI.
-- [x] Frontend moved from CRA/craco to Vite 7 and React 19, new design system, animated 3D hero,
-      graph and board views, review gate, vault with AGENTS.md compiler, command palette.
-- [x] CI runs backend tests, frontend lint and build.
+      critical path; tenant isolation & SQLite persistence tests; HTTP security headers.
+- [x] Frontend moved to Vite 7 and React 19 with bespoke Meridian loaders, optical Review Gate scanner,
+      interactive LiveWalkthrough, rounded-bezier Work Graph, and hardened AbortController data hooks.
+- [x] CI runs backend tests, frontend lint and production build.

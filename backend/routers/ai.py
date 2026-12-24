@@ -236,6 +236,7 @@ async def decompose(request: Request, data: DecomposeIn, current_user=Depends(ge
     return {
         "units": [serialize_unit(u) for u in sorted(units, key=lambda u: (u.get("sprint", 1), unit_meta(u).get("key", "")))],
         "critical_path": graph.critical_path(units),
+        "collisions": graph.file_collisions(units),
     }
 
 
@@ -266,7 +267,7 @@ async def review(request: Request, data: ReviewIn, current_user=Depends(get_curr
     async def save(text: str):
         lines = text.splitlines()
         verdict = policy.verdict_from_text(text) or "NEEDS CHANGES"
-        summary = lines[1].strip()[:240] if len(lines) > 1 else ""
+        summary = next((ln.strip()[:240] for ln in lines[1:] if ln.strip() and not ln.strip().startswith("#")), "")
         await log_event(uid, "review." + verdict.lower().replace(" ", "_"), unit.get("title", "Ad-hoc diff") if unit else "Ad-hoc diff")
         if not unit:
             return

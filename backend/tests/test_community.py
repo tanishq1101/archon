@@ -20,7 +20,7 @@ def test_community_posts_and_interactions(client):
         "/api/community/posts",
         json={
             "title": "Deterministic Rollback Gates in Multi-Region Deploys",
-            "summary": "How we pair canary metrics with Archon verification scripts.",
+            "summary": "How we pair canary metrics with Meridian verification scripts.",
             "body": "Full write-up of our wave-based deployment invariants and rollback hooks.",
             "category": "Architecture",
             "tags": ["Canary", "Deployment"],

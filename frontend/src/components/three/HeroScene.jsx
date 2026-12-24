@@ -5,9 +5,9 @@ import * as THREE from "three";
 import { CoreFallback } from "@/components/three/CoreFallback";
 
 /*
- * Archon 3D Architectural Dispatch Engine
+ * Meridian 3D Architectural Dispatch Engine
  *
- * A scroll-choreographed isometric diorama illustrating what Archon is and how it works:
+ * A scroll-choreographed isometric diorama illustrating what Meridian is and how it works:
  *   Chapter 0 (Overview):  Full architecture — Context Vault -> Parallel Work Graph -> Review Gate
  *   Chapter 1 (Charter):   Zoom on the Context Vault monolith & compiled Charter feeding Wave 1
  *   Chapter 2 (Dispatch):  Sweep across the 3 parallel execution waves, active agent strips & critical path

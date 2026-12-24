@@ -17,8 +17,10 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
+import Confirm from "@/components/common/Confirm";
 import Markdown from "@/components/common/Markdown";
 import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
 import { EDITORIAL_GALLERY } from "@/lib/constants";
@@ -37,6 +39,7 @@ const GROUP_OPTIONS = [
 const COVER_CHOICES = EDITORIAL_GALLERY.slice(0, 12);
 
 function ComposerModal({ open, initialPost, onClose, onSaved }) {
+  useModal(open, onClose);
   const editing = Boolean(initialPost?.id);
   const [form, setForm] = useState({
     title: "",
@@ -259,6 +262,7 @@ export default function Community() {
   const [sort, setSort] = useState("recent");
   const [q, setQ] = useState("");
   const [composer, setComposer] = useState({ open: false, post: null });
+  const [toDelete, setToDelete] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
   const [commentText, setCommentText] = useState({});
 
@@ -407,9 +411,22 @@ export default function Community() {
         {/* Main Feed */}
         <div className="space-y-5">
           {loading && !posts.length ? (
-            <div className="space-y-4">
-              <div className="skeleton h-64" />
-              <div className="skeleton h-64" />
+            <div className="space-y-5" aria-busy="true">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="grid overflow-hidden rounded-2xl border border-line bg-paper-50 shadow-card sm:grid-cols-[248px_minmax(0,1fr)]">
+                  <div className="skeleton-dark min-h-[200px] rounded-none border-0" />
+                  <div className="space-y-3 p-6">
+                    <div className="skeleton h-4 w-44 rounded-full" />
+                    <div className="skeleton h-7 w-4/5 rounded-lg" />
+                    <div className="skeleton h-4 w-full rounded-lg" />
+                    <div className="skeleton h-4 w-2/3 rounded-lg" />
+                    <div className="flex gap-2 pt-3">
+                      <div className="skeleton h-6 w-16 rounded-full" />
+                      <div className="skeleton h-6 w-20 rounded-full" />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           ) : !visible.length ? (
             <div className="sheet py-14 text-center">
@@ -458,7 +475,7 @@ export default function Community() {
                               className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-[11px] font-semibold text-paper-50"
                               style={{ background: post.author?.tone || "#14533C" }}
                             >
-                              {post.author?.initials || "AR"}
+                              {post.author?.initials || "MR"}
                             </span>
                             <div>
                               <div className="text-[13px] font-semibold text-ink">{post.author?.name}</div>
@@ -543,7 +560,7 @@ export default function Community() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => deletePost(post.id)}
+                                onClick={() => setToDelete(post)}
                                 aria-label="Delete post"
                                 title="Delete your post"
                                 className="grid h-7 w-7 place-items-center rounded-full border border-line-strong text-ink-3 transition-colors hover:border-stop/40 hover:bg-stop-tint hover:text-stop"
@@ -626,7 +643,7 @@ export default function Community() {
         <aside className="space-y-5">
           <div className="sheet overflow-hidden">
             <div className="relative h-36 overflow-hidden bg-forest-deep">
-              <img src="/images/archon-agent-dispatch.jpg" alt="Engineering Collective" loading="lazy" className="h-full w-full object-cover opacity-90" />
+              <img src="/images/meridian-agent-dispatch.jpg" alt="Engineering Collective" loading="lazy" className="h-full w-full object-cover opacity-90" />
               <div className="absolute inset-0 bg-gradient-to-t from-forest-deep via-forest-deep/30 to-transparent" />
               <div className="absolute bottom-3 left-4 right-4">
                 <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-sig-light">Collective Standard</div>
@@ -728,6 +745,17 @@ export default function Community() {
         onSaved={(saved, wasEdit) =>
           setPosts((list) => (wasEdit ? list.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...list]))
         }
+      />
+      <Confirm
+        open={Boolean(toDelete)}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        title={`Delete "${toDelete?.title}"?`}
+        description="This engineering post and all its replies will be permanently removed."
+        onConfirm={async () => {
+          if (!toDelete) return;
+          await deletePost(toDelete.id);
+          setToDelete(null);
+        }}
       />
     </div>
   );

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, GitFork, Plus, Rocket, Search, Sparkles, Star, X } from "lucide-react";
+import { CheckCircle2, GitFork, Plus, Search, Sparkles, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
+import { CardGridSkeleton } from "@/components/common/Loaders";
 import { ErrorNote, PageHeader, Spinner } from "@/components/common/States";
+import { BLUEPRINT_CATEGORIES } from "@/lib/constants";
 import { formatTokens } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -111,7 +113,7 @@ function PublishModal({ open, onClose, onCreated }) {
                 <label className="block">
                   <span className="label mb-1.5 block">Category</span>
                   <select value={form.category} onChange={set("category")} className="field">
-                    {["Distributed Systems", "Financial Systems", "Security & Auth", "Infrastructure", "Search & AI", "Frontend Systems", "Data Engineering"].map((c) => (
+                    {BLUEPRINT_CATEGORIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
@@ -287,11 +289,7 @@ export default function Blueprints() {
       </div>
 
       {loading && !blueprints.length ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="skeleton h-80" />
-          ))}
-        </div>
+        <CardGridSkeleton count={6} cols="md:grid-cols-2 xl:grid-cols-3" />
       ) : !visible.length ? (
         <div className="sheet py-14 text-center">
           <p className="font-serif text-2xl text-ink">No blueprints match this filter</p>

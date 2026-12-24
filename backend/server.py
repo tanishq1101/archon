@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 structlog.configure(
     processors=[
         structlog.processors.TimeStamper(fmt="iso"),
-        structlog.processors.JSONRenderer()
+        structlog.processors.JSONRenderer(),
     ],
     context_class=dict,
     logger_factory=structlog.PrintLoggerFactory(),
@@ -54,17 +54,19 @@ structlog.configure(
 )
 struct_logger = structlog.get_logger()
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await fetch_clerk_keys()
-    logger.info("Archon backend started (data=%s, ai=%s, env=%s)", db.backend, config.AI_PROVIDER, config.ENVIRONMENT)
+    logger.info("Meridian backend started (data=%s, ai=%s, env=%s)", db.backend, config.AI_PROVIDER, config.ENVIRONMENT)
     yield
+
 
 # Initialize FastAPI
 app = FastAPI(
-    title="Archon API",
-    description="Mission control for AI coding agents: specs, work graphs, context and review gates.",
-    version="2.0.0",
+    title="Meridian API",
+    description="Engineering control plane for AI coding agents: specs, parallel work graphs, context vaults, and deterministic review gates.",
+    version="2.1.0",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
@@ -82,6 +84,7 @@ if not config.IS_PRODUCTION:
         "http://localhost:4173",
         "http://localhost:3000",
         "http://localhost:8000",
+        "http://127.0.0.1:8000",
     ]
 
 app.add_middleware(
@@ -92,11 +95,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ========== STRUCTURED LOGGING MIDDLEWARE ==========
+
+# ========== STRUCTURED LOGGING & SECURITY HEADERS MIDDLEWARE ==========
 @app.middleware("http")
 async def logging_middleware(request: Request, call_next):
     start_time = time.time()
-    
+
     user_id = None
     auth_header = request.headers.get("Authorization", "")
     token = auth_header[7:] if auth_header.startswith("Bearer ") else None
@@ -112,24 +116,32 @@ async def logging_middleware(request: Request, call_next):
 
     response = await call_next(request)
     duration = time.time() - start_time
-    
+
+    # Production security headers
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+
     struct_logger.info(
         "request_processed",
         path=request.url.path,
         method=request.method,
         user_id=user_id,
         status_code=response.status_code,
-        duration_sec=f"{duration:.4f}"
+        duration_sec=f"{duration:.4f}",
     )
     return response
+
 
 # ========== CENTRALIZED EXCEPTION HANDLERS ==========
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     return JSONResponse(
         status_code=exc.status_code,
-        content={"error": "HTTPException", "message": exc.detail}
+        content={"error": "HTTPException", "message": exc.detail},
     )
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -137,25 +149,27 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     msg = "; ".join([f"{'.'.join(str(l) for l in err['loc'])}: {err['msg']}" for err in errors])
     return JSONResponse(
         status_code=422,
-        content={"error": "ValidationError", "message": msg}
+        content={"error": "ValidationError", "message": msg},
     )
+
 
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
     return JSONResponse(
         status_code=429,
-        content={"error": "RateLimitExceeded", "message": "Rate limit exceeded. Please try again later."}
+        content={"error": "RateLimitExceeded", "message": "Rate limit exceeded. Please try again later."},
     )
+
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
-    # Log the full detail server-side only; never leak internals (stack/DB
-    # errors/key fragments) to the client.
+    # Log the full detail server-side only; never leak internals to clients.
     logger.exception("Unhandled server exception")
     return JSONResponse(
         status_code=500,
-        content={"error": "InternalServerError", "message": "An internal server error occurred."}
+        content={"error": "InternalServerError", "message": "An internal server error occurred."},
     )
+
 
 # ========== HEALTH CHECK ==========
 _db_probe = {"at": 0.0, "ok": True}
@@ -184,6 +198,7 @@ async def healthz():
     return JSONResponse(
         status_code=200 if db_ok else 503,
         content={
+            "service": "meridian",
             "status": "OK" if db_ok else "DEGRADED",
             "data": db.backend,
             "db": "ok" if db_ok else "error",
@@ -193,6 +208,7 @@ async def healthz():
         },
     )
 
+
 # ========== INCLUDE ROUTERS ==========
 app.include_router(auth_router, prefix="/api")
 app.include_router(missions_router, prefix="/api")
@@ -201,9 +217,6 @@ app.include_router(vault_router, prefix="/api")
 app.include_router(ai_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 app.include_router(community_router, prefix="/api")
-
-# ========== LIFECYCLE EVENT HANDLERS ==========
-# Handled via lifespan asynccontextmanager
 
 # ========== SERVE BUILT FRONTEND ==========
 # Optional single-process deploy: serve frontend/dist when it exists.
@@ -222,7 +235,7 @@ async def serve_frontend(request: Request, catchall: str):
         return FileResponse(file_path)
     index_path = DIST_DIR / "index.html"
     if index_path.exists():
-        return FileResponse(index_path)
+        return FileResponse(index_path, headers={"Cache-Control": "no-cache"})
     return HTMLResponse("Frontend build not found. Run `npm run build` in frontend/.")
 
 

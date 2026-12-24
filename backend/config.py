@@ -1,13 +1,14 @@
 """Runtime configuration.
 
-Archon can run in two modes:
+Meridian runs in two modes:
 
   production   Supabase + Clerk + OpenRouter are all required. Missing values
                abort startup so a misconfigured deploy fails loudly.
-  development  Anything missing degrades gracefully: no Supabase -> in-memory
-               store, no OpenRouter key -> deterministic mock AI, no Clerk JWKS
-               -> only the dev `mock_test_token` works. This lets the whole app
-               (and the test suite) run with zero external accounts.
+  development  Anything missing degrades gracefully: no Supabase -> local
+               persistent SQLite store (or in-memory in tests), no OpenRouter
+               key -> deterministic domain-aware engine, no Clerk JWKS -> dev
+               `mock_test_token` authenticates local sessions. This lets the
+               entire platform (and the test suite) run with zero external accounts.
 """
 import os
 import sys
@@ -34,9 +35,14 @@ FALLBACK_MODELS = [
     if m.strip()
 ]
 
-# "supabase" | "memory". Defaults to supabase when credentials exist.
+SQLITE_PATH = Path(
+    os.environ.get("SQLITE_PATH", str(ROOT_DIR / ".data" / "meridian.db"))
+).expanduser()
+
+# "supabase" | "sqlite" | "memory".
+# Defaults to supabase when credentials exist, otherwise persistent sqlite locally.
 DATA_BACKEND = os.environ.get("DATA_BACKEND", "").strip().lower() or (
-    "supabase" if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY else "memory"
+    "supabase" if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY else "sqlite"
 )
 # "openrouter" | "mock". Defaults to openrouter when a key exists.
 AI_PROVIDER = os.environ.get("AI_PROVIDER", "").strip().lower() or (
@@ -64,9 +70,11 @@ if IS_PRODUCTION:
         logger.critical("Production requires DATA_BACKEND=supabase and AI_PROVIDER=openrouter.")
         sys.exit(1)
 else:
-    if DATA_BACKEND == "memory":
+    if DATA_BACKEND == "sqlite":
+        logger.info("DATA_BACKEND=sqlite: persisting local workspace data to %s", SQLITE_PATH)
+    elif DATA_BACKEND == "memory":
         logger.warning("DATA_BACKEND=memory: data lives in process memory and is lost on restart.")
     if AI_PROVIDER == "mock":
-        logger.warning("AI_PROVIDER=mock: AI responses are deterministic placeholders.")
+        logger.warning("AI_PROVIDER=mock: using deterministic local domain-aware engine.")
     if not CLERK_JWKS_URL:
         logger.warning("CLERK_JWKS_URL not set: only the dev mock_test_token will authenticate.")

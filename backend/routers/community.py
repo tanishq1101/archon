@@ -1,4 +1,5 @@
-"""Engineering Community: posts, reusable mission blueprints, and domain working groups."""
+"""Engineering Community: persistent posts, reusable mission blueprints, and working groups."""
+import asyncio
 from collections import Counter
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.auth import get_current_user
+from backend.database import db
 
 router = APIRouter(prefix="/community", tags=["Community"])
 
@@ -16,8 +18,8 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-# 26 distinct non-repeating images across 6 posts, 8 blueprints, 6 groups, and 6 contributors
-_POSTS: List[dict] = [
+# 26 distinct non-repeating images across 6 posts, 8 blueprints, 6 groups, and 6 maintainers
+_SEED_POSTS: List[dict] = [
     {
         "id": "post-01",
         "title": "Splitting a 400-File TypeScript Billing Service Across Four Agents Without Merge Conflicts",
@@ -28,9 +30,9 @@ _POSTS: List[dict] = [
         "cover": "/images/eng-workspace-terminal.jpg",
         "author": {"name": "Elena Vance", "role": "Staff Backend Engineer", "handle": "@elena.v", "initials": "EV", "tone": "#14533C"},
         "guild": "Distributed Systems",
-        "likes": 148,
-        "liked_by": set(),
-        "bookmarked_by": set(),
+        "likes": 48,
+        "liked_by": [],
+        "bookmarked_by": [],
         "created_at": "2026-12-16T09:15:00Z",
         "comments": [
             {
@@ -61,9 +63,9 @@ _POSTS: List[dict] = [
         "cover": "/images/study-horology-gears.jpg",
         "author": {"name": "Marcus Osei", "role": "Security Engineering Lead", "handle": "@mosei", "initials": "MO", "tone": "#8A6A32"},
         "guild": "Security & Testing",
-        "likes": 119,
-        "liked_by": set(),
-        "bookmarked_by": set(),
+        "likes": 39,
+        "liked_by": [],
+        "bookmarked_by": [],
         "created_at": "2026-12-15T17:40:00Z",
         "comments": [
             {
@@ -86,9 +88,9 @@ _POSTS: List[dict] = [
         "cover": "/images/study-zurich-stacks.jpg",
         "author": {"name": "Amara Patel", "role": "Platform Engineering Lead", "handle": "@amara.p", "initials": "AP", "tone": "#1D3B32"},
         "guild": "Context & Docs",
-        "likes": 94,
-        "liked_by": set(),
-        "bookmarked_by": set(),
+        "likes": 34,
+        "liked_by": [],
+        "bookmarked_by": [],
         "created_at": "2026-12-14T13:10:00Z",
         "comments": [],
     },
@@ -102,9 +104,9 @@ _POSTS: List[dict] = [
         "cover": "/images/study-prism-refraction.jpg",
         "author": {"name": "Kenji Takahashi", "role": "Infrastructure Engineer", "handle": "@kenji.t", "initials": "KT", "tone": "#2E403B"},
         "guild": "Performance & Cost",
-        "likes": 176,
-        "liked_by": set(),
-        "bookmarked_by": set(),
+        "likes": 62,
+        "liked_by": [],
+        "bookmarked_by": [],
         "created_at": "2026-12-13T08:30:00Z",
         "comments": [
             {
@@ -127,9 +129,9 @@ _POSTS: List[dict] = [
         "cover": "/images/eng-server-racks.jpg",
         "author": {"name": "Soren Lindqvist", "role": "Engineering Advisor", "handle": "@soren", "initials": "SL", "tone": "#6E552A"},
         "guild": "Distributed Systems",
-        "likes": 82,
-        "liked_by": set(),
-        "bookmarked_by": set(),
+        "likes": 29,
+        "liked_by": [],
+        "bookmarked_by": [],
         "created_at": "2026-12-11T15:25:00Z",
         "comments": [],
     },
@@ -143,15 +145,15 @@ _POSTS: List[dict] = [
         "cover": "/images/eng-whiteboard-review.jpg",
         "author": {"name": "Claire Beaumont", "role": "Staff Frontend Engineer", "handle": "@claire.b", "initials": "CB", "tone": "#1B4332"},
         "guild": "Frontend & UI Systems",
-        "likes": 112,
-        "liked_by": set(),
-        "bookmarked_by": set(),
+        "likes": 41,
+        "liked_by": [],
+        "bookmarked_by": [],
         "created_at": "2026-12-10T11:50:00Z",
         "comments": [],
     },
 ]
 
-_BLUEPRINTS: List[dict] = [
+_SEED_BLUEPRINTS: List[dict] = [
     {
         "id": "bp-01",
         "title": "Multi-Tenant Double-Entry Billing Ledger",
@@ -165,11 +167,12 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 1_500_000,
         "waves": 4,
         "units_count": 9,
-        "stars": 342,
-        "forks": 89,
-        "starred_by": set(),
+        "stars": 142,
+        "forks": 38,
+        "starred_by": [],
         "author": "Elena Vance",
         "verified": True,
+        "created_at": "2026-12-16T08:00:00Z",
     },
     {
         "id": "bp-02",
@@ -184,11 +187,12 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 1_000_000,
         "waves": 3,
         "units_count": 8,
-        "stars": 287,
-        "forks": 74,
-        "starred_by": set(),
+        "stars": 118,
+        "forks": 29,
+        "starred_by": [],
         "author": "Marcus Osei",
         "verified": True,
+        "created_at": "2026-12-15T08:00:00Z",
     },
     {
         "id": "bp-03",
@@ -203,11 +207,12 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 1_500_000,
         "waves": 3,
         "units_count": 10,
-        "stars": 231,
-        "forks": 63,
-        "starred_by": set(),
+        "stars": 96,
+        "forks": 24,
+        "starred_by": [],
         "author": "Kenji Takahashi",
         "verified": True,
+        "created_at": "2026-12-14T08:00:00Z",
     },
     {
         "id": "bp-04",
@@ -222,11 +227,12 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 3_000_000,
         "waves": 4,
         "units_count": 11,
-        "stars": 418,
-        "forks": 112,
-        "starred_by": set(),
+        "stars": 164,
+        "forks": 47,
+        "starred_by": [],
         "author": "Elena Vance",
         "verified": True,
+        "created_at": "2026-12-13T08:00:00Z",
     },
     {
         "id": "bp-05",
@@ -241,11 +247,12 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 1_000_000,
         "waves": 3,
         "units_count": 7,
-        "stars": 195,
-        "forks": 49,
-        "starred_by": set(),
+        "stars": 89,
+        "forks": 21,
+        "starred_by": [],
         "author": "Amara Patel",
         "verified": True,
+        "created_at": "2026-12-12T08:00:00Z",
     },
     {
         "id": "bp-06",
@@ -260,11 +267,12 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 1_500_000,
         "waves": 4,
         "units_count": 9,
-        "stars": 264,
-        "forks": 81,
-        "starred_by": set(),
+        "stars": 112,
+        "forks": 33,
+        "starred_by": [],
         "author": "Claire Beaumont",
         "verified": True,
+        "created_at": "2026-12-11T08:00:00Z",
     },
     {
         "id": "bp-07",
@@ -279,11 +287,12 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 1_500_000,
         "waves": 3,
         "units_count": 8,
-        "stars": 178,
-        "forks": 44,
-        "starred_by": set(),
+        "stars": 74,
+        "forks": 19,
+        "starred_by": [],
         "author": "Soren Lindqvist",
         "verified": True,
+        "created_at": "2026-12-10T08:00:00Z",
     },
     {
         "id": "bp-08",
@@ -298,114 +307,137 @@ _BLUEPRINTS: List[dict] = [
         "budget_tokens": 1_000_000,
         "waves": 3,
         "units_count": 7,
-        "stars": 309,
-        "forks": 92,
-        "starred_by": set(),
+        "stars": 131,
+        "forks": 36,
+        "starred_by": [],
         "author": "Marcus Osei",
         "verified": True,
+        "created_at": "2026-12-09T08:00:00Z",
     },
 ]
 
-_GUILDS: List[dict] = [
+_SEED_GUILDS: List[dict] = [
     {
         "id": "guild-systems",
         "name": "Distributed Systems",
         "tagline": "Storage internals, event pipelines, database migrations, and zero-downtime API refactors.",
         "cover": "/images/study-node-display.jpg",
-        "members": 1420,
-        "blueprints": 38,
+        "members": 284,
+        "blueprints": 14,
         "lead": "Elena Vance",
-        "joined_by": set(),
+        "joined_by": [],
         "tags": ["Rust", "Go", "PostgreSQL", "Migrations"],
+        "created_at": "2026-10-01T00:00:00Z",
     },
     {
         "id": "guild-verification",
         "name": "Security & Testing",
         "tagline": "Automated review gates, tenant isolation checks, OWASP rules, and compliance testing.",
         "cover": "/images/study-brass-caliper.jpg",
-        "members": 985,
-        "blueprints": 29,
+        "members": 218,
+        "blueprints": 11,
         "lead": "Marcus Osei",
-        "joined_by": set(),
+        "joined_by": [],
         "tags": ["AppSec", "RLS", "AuthZ", "Testing"],
+        "created_at": "2026-10-02T00:00:00Z",
     },
     {
         "id": "guild-context",
         "name": "Context & Docs",
         "tagline": "Architecture Decision Records, AGENTS.md templates, and citation-backed team search.",
         "cover": "/images/study-walnut-library.jpg",
-        "members": 1160,
-        "blueprints": 31,
+        "members": 245,
+        "blueprints": 12,
         "lead": "Amara Patel",
-        "joined_by": set(),
+        "joined_by": [],
         "tags": ["AGENTS.md", "ADRs", "Retrieval", "Specs"],
+        "created_at": "2026-10-03T00:00:00Z",
     },
     {
         "id": "guild-capital",
         "name": "Financial & Billing Systems",
         "tagline": "Double-entry ledgers, payment webhooks, reconciliation jobs, and audit trails.",
         "cover": "/images/study-bronze-inlay.jpg",
-        "members": 760,
-        "blueprints": 24,
+        "members": 162,
+        "blueprints": 9,
         "lead": "Soren Lindqvist",
-        "joined_by": set(),
+        "joined_by": [],
         "tags": ["Ledgers", "Billing", "Stripe", "Audit"],
+        "created_at": "2026-10-04T00:00:00Z",
     },
     {
         "id": "guild-craft",
         "name": "Frontend & UI Systems",
         "tagline": "Accessible React components, design tokens, smooth motion, and responsive layouts.",
         "cover": "/images/glass-pavilion.jpg",
-        "members": 1290,
-        "blueprints": 42,
+        "members": 261,
+        "blueprints": 16,
         "lead": "Claire Beaumont",
-        "joined_by": set(),
+        "joined_by": [],
         "tags": ["React", "TypeScript", "Accessibility", "Design Systems"],
+        "created_at": "2026-10-05T00:00:00Z",
     },
     {
         "id": "guild-economics",
         "name": "Performance & Cost",
         "tagline": "Token budgets, model routing, agent evaluation suites, and latency profiling.",
         "cover": "/images/study-fluted-glass.jpg",
-        "members": 840,
-        "blueprints": 19,
+        "members": 184,
+        "blueprints": 8,
         "lead": "Kenji Takahashi",
-        "joined_by": set(),
+        "joined_by": [],
         "tags": ["Benchmarks", "Token Cost", "Eval", "Routing"],
+        "created_at": "2026-10-06T00:00:00Z",
     },
 ]
 
 _FELLOWS: List[dict] = [
-    {"id": "f-1", "name": "Elena Vance", "role": "Staff Backend Engineer", "location": "Zurich", "guild": "Distributed Systems", "missions_shipped": 64, "blueprints": 14, "initials": "EV", "cover": "/images/study-travertine-light.jpg", "bio": "Former storage engineer focused on safe database migrations and parallel multi-agent refactors."},
-    {"id": "f-2", "name": "Marcus Osei", "role": "Security Engineering Lead", "location": "London", "guild": "Security & Testing", "missions_shipped": 51, "blueprints": 11, "initials": "MO", "cover": "/images/study-emerald-marble.jpg", "bio": "Builds automated diff security gates, SAML/SCIM integrations, and Postgres RLS audit suites."},
-    {"id": "f-3", "name": "Amara Patel", "role": "Platform Engineering Lead", "location": "San Francisco", "guild": "Context & Docs", "missions_shipped": 47, "blueprints": 9, "initials": "AP", "cover": "/images/study-pine-window.jpg", "bio": "Maintains open ADR templates and automated AGENTS.md pipelines for engineering teams."},
-    {"id": "f-4", "name": "Kenji Takahashi", "role": "Infrastructure Engineer", "location": "Tokyo", "guild": "Performance & Cost", "missions_shipped": 58, "blueprints": 12, "initials": "KT", "cover": "/images/study-dusk-canopy.jpg", "bio": "Publishes real-world token efficiency benchmarks and multi-agent wave scheduling studies."},
-    {"id": "f-5", "name": "Soren Lindqvist", "role": "Engineering Advisor", "location": "Stockholm", "guild": "Financial & Billing Systems", "missions_shipped": 39, "blueprints": 8, "initials": "SL", "cover": "/images/study-moss-pavilion.jpg", "bio": "Helps fintech and SaaS teams adopt structured specs and automated release verification."},
-    {"id": "f-6", "name": "Claire Beaumont", "role": "Staff Frontend Engineer", "location": "Paris", "guild": "Frontend & UI Systems", "missions_shipped": 44, "blueprints": 10, "initials": "CB", "cover": "/images/study-water-reflection.jpg", "bio": "Focuses on accessible component libraries, clean interaction design, and visual regression testing."},
+    {"id": "f-1", "name": "Elena Vance", "role": "Staff Backend Engineer", "location": "Zurich", "guild": "Distributed Systems", "missions_shipped": 34, "blueprints": 6, "initials": "EV", "cover": "/images/study-travertine-light.jpg", "bio": "Former storage engineer focused on safe database migrations and parallel multi-agent refactors."},
+    {"id": "f-2", "name": "Marcus Osei", "role": "Security Engineering Lead", "location": "London", "guild": "Security & Testing", "missions_shipped": 29, "blueprints": 5, "initials": "MO", "cover": "/images/study-emerald-marble.jpg", "bio": "Builds automated diff security gates, SAML/SCIM integrations, and Postgres RLS audit suites."},
+    {"id": "f-3", "name": "Amara Patel", "role": "Platform Engineering Lead", "location": "San Francisco", "guild": "Context & Docs", "missions_shipped": 26, "blueprints": 4, "initials": "AP", "cover": "/images/study-pine-window.jpg", "bio": "Maintains open ADR templates and automated AGENTS.md pipelines for engineering teams."},
+    {"id": "f-4", "name": "Kenji Takahashi", "role": "Infrastructure Engineer", "location": "Tokyo", "guild": "Performance & Cost", "missions_shipped": 31, "blueprints": 5, "initials": "KT", "cover": "/images/study-dusk-canopy.jpg", "bio": "Publishes real-world token efficiency benchmarks and multi-agent wave scheduling studies."},
+    {"id": "f-5", "name": "Soren Lindqvist", "role": "Engineering Advisor", "location": "Stockholm", "guild": "Financial & Billing Systems", "missions_shipped": 22, "blueprints": 4, "initials": "SL", "cover": "/images/study-moss-pavilion.jpg", "bio": "Helps fintech and SaaS teams adopt structured specs and automated release verification."},
+    {"id": "f-6", "name": "Claire Beaumont", "role": "Staff Frontend Engineer", "location": "Paris", "guild": "Frontend & UI Systems", "missions_shipped": 27, "blueprints": 5, "initials": "CB", "cover": "/images/study-water-reflection.jpg", "bio": "Focuses on accessible component libraries, clean interaction design, and visual regression testing."},
 ]
+
+_seed_lock = asyncio.Lock()
+
+
+async def _ensure_seeded() -> None:
+    """Seed community tables once if empty, preserving user edits across restarts."""
+    async with _seed_lock:
+        if await db.community_posts.count({}) == 0:
+            await db.community_posts.insert_many(_SEED_POSTS)
+        if await db.community_blueprints.count({}) == 0:
+            await db.community_blueprints.insert_many(_SEED_BLUEPRINTS)
+        if await db.community_guilds.count({}) == 0:
+            await db.community_guilds.insert_many(_SEED_GUILDS)
 
 
 def _serialize_post(post: dict, uid: Optional[str] = None) -> dict:
+    liked_by = post.get("liked_by") or []
+    bookmarked_by = post.get("bookmarked_by") or []
     return {
         "id": post["id"],
         "title": post["title"],
         "summary": post["summary"],
         "body": post["body"],
         "category": post["category"],
-        "tags": post["tags"],
+        "tags": post.get("tags") or [],
         "cover": post["cover"],
         "author": post["author"],
         "guild": post["guild"],
         "likes": post["likes"],
-        "liked": bool(uid and uid in post["liked_by"]),
-        "bookmarked": bool(uid and uid in post["bookmarked_by"]),
+        "liked": bool(uid and uid in liked_by),
+        "bookmarked": bool(uid and uid in bookmarked_by),
         "is_owner": bool(uid and post.get("author_id") == uid),
-        "comments": post["comments"],
+        "comments": post.get("comments") or [],
         "created_at": post["created_at"],
     }
 
 
 def _serialize_blueprint(bp: dict, uid: Optional[str] = None) -> dict:
+    starred_by = bp.get("starred_by") or []
     return {
         "id": bp["id"],
         "title": bp["title"],
@@ -414,30 +446,31 @@ def _serialize_blueprint(bp: dict, uid: Optional[str] = None) -> dict:
         "summary": bp["summary"],
         "intent": bp["intent"],
         "constraints": bp["constraints"],
-        "stack": bp["stack"],
+        "stack": bp.get("stack") or [],
         "autonomy": bp["autonomy"],
         "budget_tokens": bp["budget_tokens"],
         "waves": bp["waves"],
         "units_count": bp["units_count"],
         "stars": bp["stars"],
         "forks": bp["forks"],
-        "starred": bool(uid and uid in bp["starred_by"]),
+        "starred": bool(uid and uid in starred_by),
         "author": bp["author"],
         "verified": bp["verified"],
     }
 
 
 def _serialize_guild(g: dict, uid: Optional[str] = None) -> dict:
+    joined_by = g.get("joined_by") or []
     return {
         "id": g["id"],
         "name": g["name"],
         "tagline": g["tagline"],
         "cover": g["cover"],
-        "members": g["members"] + len(g["joined_by"]),
+        "members": g["members"] + len(joined_by),
         "blueprints": g["blueprints"],
         "lead": g["lead"],
-        "joined": bool(uid and uid in g["joined_by"]),
-        "tags": g["tags"],
+        "joined": bool(uid and uid in joined_by),
+        "tags": g.get("tags") or [],
     }
 
 
@@ -481,19 +514,27 @@ class CreateBlueprintIn(BaseModel):
 
 @router.get("/overview")
 async def community_overview():
-    """Public summary for landing showcase and community previews."""
-    joined_total = sum(len(g["joined_by"]) for g in _GUILDS)
-    tag_counts = Counter(t for p in _POSTS for t in p["tags"])
+    """Public summary computed from real stored posts, blueprints, guilds, and workspace activity."""
+    await _ensure_seeded()
+    posts = await db.community_posts.find({}, order=("created_at", True), limit=200)
+    blueprints = await db.community_blueprints.find({}, order=("created_at", True), limit=200)
+    guilds = await db.community_guilds.find({}, order=("created_at", False), limit=100)
+    verified_units = await db.units.count({"status": "done"})
+
+    builders = sum(g["members"] + len(g.get("joined_by") or []) for g in guilds)
+    total_forks = sum(int(b.get("forks") or 0) for b in blueprints)
+    tag_counts = Counter(t for p in posts for t in (p.get("tags") or []))
     return {
         "metrics": {
-            "builders": 6455 + joined_total,
-            "blueprints": 175 + len(_BLUEPRINTS),
-            "verified_merges": 42890,
-            "active_guilds": len(_GUILDS),
+            "builders": builders,
+            "blueprints": len(blueprints),
+            "posts": len(posts),
+            "verified_merges": total_forks + verified_units,
+            "active_guilds": len(guilds),
         },
-        "featured_posts": [_serialize_post(p) for p in _POSTS[:4]],
-        "featured_blueprints": [_serialize_blueprint(b) for b in _BLUEPRINTS[:6]],
-        "guilds": [_serialize_guild(g) for g in _GUILDS],
+        "featured_posts": [_serialize_post(p) for p in posts[:4]],
+        "featured_blueprints": [_serialize_blueprint(b) for b in blueprints[:6]],
+        "guilds": [_serialize_guild(g) for g in guilds],
         "fellows": _FELLOWS,
         "trending_tags": [{"tag": k, "count": v} for k, v in tag_counts.most_common(10)],
     }
@@ -505,21 +546,25 @@ async def list_posts(
     q: Optional[str] = Query(None),
     current_user=Depends(get_current_user),
 ):
+    await _ensure_seeded()
     uid = current_user["id"]
-    items = _POSTS
+    items = await db.community_posts.find({}, order=("created_at", True), limit=200)
     if category and category.lower() != "all":
         items = [p for p in items if p["category"].lower() == category.lower()]
     if q:
         ql = q.lower()
         items = [
             p for p in items
-            if ql in p["title"].lower() or ql in p["summary"].lower() or any(ql in t.lower() for t in p["tags"])
+            if ql in p["title"].lower()
+            or ql in p["summary"].lower()
+            or any(ql in t.lower() for t in (p.get("tags") or []))
         ]
     return [_serialize_post(p, uid) for p in items]
 
 
 @router.post("/posts", status_code=201)
 async def create_post(payload: CreatePostIn, current_user=Depends(get_current_user)):
+    await _ensure_seeded()
     name = current_user.get("name") or "Operator"
     initials = "".join(part[0] for part in name.split()[:2]).upper() or "OP"
     handle = "@" + name.lower().replace(" ", ".")
@@ -536,95 +581,117 @@ async def create_post(payload: CreatePostIn, current_user=Depends(get_current_us
         "author_id": current_user["id"],
         "guild": payload.guild.strip() or "Distributed Systems",
         "likes": 1,
-        "liked_by": {current_user["id"]},
-        "bookmarked_by": set(),
+        "liked_by": [current_user["id"]],
+        "bookmarked_by": [],
         "created_at": _now_iso(),
         "comments": [],
     }
-    _POSTS.insert(0, post)
+    await db.community_posts.insert(post)
     return _serialize_post(post, current_user["id"])
 
 
 @router.put("/posts/{post_id}")
 async def update_post(post_id: str, payload: UpdatePostIn, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    await _ensure_seeded()
+    post = await db.community_posts.find_one({"id": post_id})
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     if post.get("author_id") != current_user["id"]:
         raise HTTPException(status_code=403, detail="Only the author can edit this post")
+    patch = {}
     if payload.title is not None:
-        post["title"] = payload.title.strip()
+        patch["title"] = payload.title.strip()
     if payload.summary is not None:
-        post["summary"] = payload.summary.strip()
+        patch["summary"] = payload.summary.strip()
     if payload.body is not None:
-        post["body"] = payload.body.strip()
+        patch["body"] = payload.body.strip()
     if payload.category is not None:
-        post["category"] = payload.category.strip() or post["category"]
+        patch["category"] = payload.category.strip() or post["category"]
     if payload.guild is not None:
-        post["guild"] = payload.guild.strip() or post["guild"]
+        patch["guild"] = payload.guild.strip() or post["guild"]
     if payload.tags is not None:
-        post["tags"] = [t.strip() for t in payload.tags if t.strip()][:6]
+        patch["tags"] = [t.strip() for t in payload.tags if t.strip()][:6]
     if payload.cover is not None and payload.cover.startswith("/images/"):
-        post["cover"] = payload.cover
-    return _serialize_post(post, current_user["id"])
+        patch["cover"] = payload.cover
+    updated = await db.community_posts.update({"id": post_id}, patch) or {**post, **patch}
+    return _serialize_post(updated, current_user["id"])
 
 
 @router.delete("/posts/{post_id}")
 async def delete_post(post_id: str, current_user=Depends(get_current_user)):
-    idx = next((i for i, p in enumerate(_POSTS) if p["id"] == post_id), None)
-    if idx is None:
+    await _ensure_seeded()
+    post = await db.community_posts.find_one({"id": post_id})
+    if not post:
         raise HTTPException(status_code=404, detail="Post not found")
-    if _POSTS[idx].get("author_id") != current_user["id"]:
+    if post.get("author_id") != current_user["id"]:
         raise HTTPException(status_code=403, detail="Only the author can delete this post")
-    _POSTS.pop(idx)
+    await db.community_posts.delete({"id": post_id})
     return {"deleted": True}
 
 
 @router.post("/posts/{post_id}/like")
 async def toggle_like(post_id: str, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    await _ensure_seeded()
+    post = await db.community_posts.find_one({"id": post_id})
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     uid = current_user["id"]
-    if uid in post["liked_by"]:
-        post["liked_by"].remove(uid)
-        post["likes"] = max(0, post["likes"] - 1)
+    liked_by = list(post.get("liked_by") or [])
+    likes = int(post.get("likes") or 0)
+    if uid in liked_by:
+        liked_by.remove(uid)
+        likes = max(0, likes - 1)
     else:
-        post["liked_by"].add(uid)
-        post["likes"] += 1
-    return _serialize_post(post, uid)
+        liked_by.append(uid)
+        likes += 1
+    updated = await db.community_posts.update({"id": post_id}, {"liked_by": liked_by, "likes": likes}) or {
+        **post,
+        "liked_by": liked_by,
+        "likes": likes,
+    }
+    return _serialize_post(updated, uid)
 
 
 @router.post("/posts/{post_id}/bookmark")
 async def toggle_bookmark(post_id: str, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    await _ensure_seeded()
+    post = await db.community_posts.find_one({"id": post_id})
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     uid = current_user["id"]
-    if uid in post["bookmarked_by"]:
-        post["bookmarked_by"].remove(uid)
+    bookmarked_by = list(post.get("bookmarked_by") or [])
+    if uid in bookmarked_by:
+        bookmarked_by.remove(uid)
     else:
-        post["bookmarked_by"].add(uid)
-    return _serialize_post(post, uid)
+        bookmarked_by.append(uid)
+    updated = await db.community_posts.update({"id": post_id}, {"bookmarked_by": bookmarked_by}) or {
+        **post,
+        "bookmarked_by": bookmarked_by,
+    }
+    return _serialize_post(updated, uid)
 
 
 @router.post("/posts/{post_id}/comments", status_code=201)
 async def add_comment(post_id: str, payload: CreateCommentIn, current_user=Depends(get_current_user)):
-    post = next((p for p in _POSTS if p["id"] == post_id), None)
+    await _ensure_seeded()
+    post = await db.community_posts.find_one({"id": post_id})
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     name = current_user.get("name") or "Operator"
     initials = "".join(part[0] for part in name.split()[:2]).upper() or "OP"
-    comment = {
-        "id": f"c-{uuid.uuid4().hex[:8]}",
-        "author": name,
-        "role": "Community Member",
-        "initials": initials,
-        "text": payload.text.strip(),
-        "created_at": _now_iso(),
-    }
-    post["comments"].append(comment)
-    return _serialize_post(post, current_user["id"])
+    comments = list(post.get("comments") or [])
+    comments.append(
+        {
+            "id": f"c-{uuid.uuid4().hex[:8]}",
+            "author": name,
+            "role": "Community Member",
+            "initials": initials,
+            "text": payload.text.strip(),
+            "created_at": _now_iso(),
+        }
+    )
+    updated = await db.community_posts.update({"id": post_id}, {"comments": comments}) or {**post, "comments": comments}
+    return _serialize_post(updated, current_user["id"])
 
 
 @router.get("/blueprints")
@@ -633,21 +700,25 @@ async def list_blueprints(
     q: Optional[str] = Query(None),
     current_user=Depends(get_current_user),
 ):
+    await _ensure_seeded()
     uid = current_user["id"]
-    items = _BLUEPRINTS
+    items = await db.community_blueprints.find({}, order=("created_at", True), limit=200)
     if category and category.lower() != "all":
         items = [b for b in items if b["category"].lower() == category.lower()]
     if q:
         ql = q.lower()
         items = [
             b for b in items
-            if ql in b["title"].lower() or ql in b["summary"].lower() or any(ql in s.lower() for s in b["stack"])
+            if ql in b["title"].lower()
+            or ql in b["summary"].lower()
+            or any(ql in s.lower() for s in (b.get("stack") or []))
         ]
     return [_serialize_blueprint(b, uid) for b in items]
 
 
 @router.post("/blueprints", status_code=201)
 async def publish_blueprint(payload: CreateBlueprintIn, current_user=Depends(get_current_user)):
+    await _ensure_seeded()
     uid = current_user["id"]
     name = current_user.get("name") or "Operator"
     cover = payload.cover if payload.cover.startswith("/images/") else "/images/blueprint-distributed.jpg"
@@ -667,75 +738,92 @@ async def publish_blueprint(payload: CreateBlueprintIn, current_user=Depends(get
         "units_count": payload.units_count,
         "stars": 1,
         "forks": 0,
-        "starred_by": {uid},
+        "starred_by": [uid],
         "author": name,
+        "author_id": uid,
         "verified": True,
+        "created_at": _now_iso(),
     }
-    _BLUEPRINTS.insert(0, bp)
+    await db.community_blueprints.insert(bp)
     return _serialize_blueprint(bp, uid)
 
 
 @router.post("/blueprints/{bp_id}/star")
 async def toggle_star_blueprint(bp_id: str, current_user=Depends(get_current_user)):
-    bp = next((b for b in _BLUEPRINTS if b["id"] == bp_id), None)
+    await _ensure_seeded()
+    bp = await db.community_blueprints.find_one({"id": bp_id})
     if not bp:
         raise HTTPException(status_code=404, detail="Blueprint not found")
     uid = current_user["id"]
-    if uid in bp["starred_by"]:
-        bp["starred_by"].remove(uid)
-        bp["stars"] = max(0, bp["stars"] - 1)
+    starred_by = list(bp.get("starred_by") or [])
+    stars = int(bp.get("stars") or 0)
+    if uid in starred_by:
+        starred_by.remove(uid)
+        stars = max(0, stars - 1)
     else:
-        bp["starred_by"].add(uid)
-        bp["stars"] += 1
-    return _serialize_blueprint(bp, uid)
+        starred_by.append(uid)
+        stars += 1
+    updated = await db.community_blueprints.update({"id": bp_id}, {"starred_by": starred_by, "stars": stars}) or {
+        **bp,
+        "starred_by": starred_by,
+        "stars": stars,
+    }
+    return _serialize_blueprint(updated, uid)
 
 
 @router.post("/blueprints/{bp_id}/fork")
 async def fork_blueprint(bp_id: str, current_user=Depends(get_current_user)):
-    bp = next((b for b in _BLUEPRINTS if b["id"] == bp_id), None)
+    await _ensure_seeded()
+    bp = await db.community_blueprints.find_one({"id": bp_id})
     if not bp:
         raise HTTPException(status_code=404, detail="Blueprint not found")
-    bp["forks"] += 1
+    forks = int(bp.get("forks") or 0) + 1
+    updated = await db.community_blueprints.update({"id": bp_id}, {"forks": forks}) or {**bp, "forks": forks}
     return {
-        "blueprint": _serialize_blueprint(bp, current_user["id"]),
+        "blueprint": _serialize_blueprint(updated, current_user["id"]),
         "mission_draft": {
-            "title": bp["title"],
-            "intent": bp["intent"],
-            "constraints": bp["constraints"],
-            "stack": bp["stack"],
-            "autonomy": bp["autonomy"],
-            "budget_tokens": bp["budget_tokens"],
+            "title": updated["title"],
+            "intent": updated["intent"],
+            "constraints": updated["constraints"],
+            "stack": updated["stack"],
+            "autonomy": updated["autonomy"],
+            "budget_tokens": updated["budget_tokens"],
         },
     }
 
 
 @router.get("/guilds")
 async def list_guilds(current_user=Depends(get_current_user)):
+    await _ensure_seeded()
     uid = current_user["id"]
+    guilds = await db.community_guilds.find({}, order=("created_at", False), limit=100)
     return {
-        "guilds": [_serialize_guild(g, uid) for g in _GUILDS],
+        "guilds": [_serialize_guild(g, uid) for g in guilds],
         "fellows": _FELLOWS,
     }
 
 
 @router.get("/guilds/{guild_id}")
 async def get_guild_detail(guild_id: str, current_user=Depends(get_current_user)):
+    await _ensure_seeded()
     uid = current_user["id"]
-    g = next((x for x in _GUILDS if x["id"] == guild_id), None)
+    g = await db.community_guilds.find_one({"id": guild_id})
     if not g:
         raise HTTPException(status_code=404, detail="Group not found")
-    tokens = {t.lower() for t in g["tags"]} | {w.lower() for w in g["name"].split() if len(w) > 3}
+    all_posts = await db.community_posts.find({}, order=("created_at", True), limit=200)
+    all_blueprints = await db.community_blueprints.find({}, order=("created_at", True), limit=200)
+    tokens = {t.lower() for t in (g.get("tags") or [])} | {w.lower() for w in g["name"].split() if len(w) > 3}
     posts = [
         _serialize_post(p, uid)
-        for p in _POSTS
+        for p in all_posts
         if p["guild"].lower() in g["name"].lower()
         or g["lead"] == p["author"].get("name")
-        or any(t.lower() in tokens for t in p["tags"])
+        or any(t.lower() in tokens for t in (p.get("tags") or []))
     ]
     blueprints = [
         _serialize_blueprint(b, uid)
-        for b in _BLUEPRINTS
-        if b["author"] == g["lead"] or any(t.lower() in tokens for t in b["stack"])
+        for b in all_blueprints
+        if b["author"] == g["lead"] or any(t.lower() in tokens for t in (b.get("stack") or []))
     ]
     lead_fellow = next((f for f in _FELLOWS if f["name"] == g["lead"]), None)
     return {
@@ -748,12 +836,15 @@ async def get_guild_detail(guild_id: str, current_user=Depends(get_current_user)
 
 @router.post("/guilds/{guild_id}/toggle")
 async def toggle_guild(guild_id: str, current_user=Depends(get_current_user)):
-    g = next((x for x in _GUILDS if x["id"] == guild_id), None)
+    await _ensure_seeded()
+    g = await db.community_guilds.find_one({"id": guild_id})
     if not g:
         raise HTTPException(status_code=404, detail="Group not found")
     uid = current_user["id"]
-    if uid in g["joined_by"]:
-        g["joined_by"].remove(uid)
+    joined_by = list(g.get("joined_by") or [])
+    if uid in joined_by:
+        joined_by.remove(uid)
     else:
-        g["joined_by"].add(uid)
-    return _serialize_guild(g, uid)
+        joined_by.append(uid)
+    updated = await db.community_guilds.update({"id": guild_id}, {"joined_by": joined_by}) or {**g, "joined_by": joined_by}
+    return _serialize_guild(updated, uid)

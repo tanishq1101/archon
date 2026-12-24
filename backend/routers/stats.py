@@ -113,13 +113,13 @@ def _demo_missions_catalog(now: str) -> list:
             "status": "executing",
             "constraints": "Integer cents only. Strict tenant RLS. Signed export links expiring in 15m.",
             "autonomy": "supervised",
-            "repo": "github.com/archon-collective/billing-ledger",
+            "repo": "github.com/meridian-eng/billing-ledger",
             "budget_tokens": 1_500_000,
             "spec": """# Multi-Tenant Billing Ledger & Export
 Idempotent double-entry ledger API with signed CSV/PDF invoice exports and strict tenant isolation.
 
 ## Objective
-Deliver an auditable billing ledger and self-serve invoice export pipeline built on TypeScript, FastAPI, React, and PostgreSQL. Every write must be idempotent, integer-cent accurate, and verified through Archon's Review Gate before merge.
+Deliver an auditable billing ledger and self-serve invoice export pipeline built on TypeScript, FastAPI, React, and PostgreSQL. Every write must be idempotent, integer-cent accurate, and verified through Meridian's Review Gate before merge.
 
 ## Non-goals
 - Real-time card acquiring or custom payment gateway integrations.
@@ -188,7 +188,7 @@ Deliver an auditable billing ledger and self-serve invoice export pipeline built
             "status": "planned",
             "constraints": "Strict XML signature validation, replay nonce cache, 60-second SCIM session revocation.",
             "autonomy": "supervised",
-            "repo": "github.com/archon-collective/enterprise-sso",
+            "repo": "github.com/meridian-eng/enterprise-sso",
             "budget_tokens": 1_000_000,
             "spec": """# Enterprise SAML 2.0 & SCIM Directory Sync
 Multi-tenant SAML 2.0 authentication and SCIM 2.0 directory lifecycle sync alongside existing passwordless login.
@@ -246,7 +246,7 @@ Enable enterprise tenants to enforce Okta, Microsoft Entra ID, and Google Worksp
             "status": "shipped",
             "constraints": "100% status/body parity on recorded fixtures. p95 latency <= 110ms. Instant env-flag rollback.",
             "autonomy": "assisted",
-            "repo": "github.com/archon-collective/api-gateway-v2",
+            "repo": "github.com/meridian-eng/api-gateway-v2",
             "budget_tokens": 1_000_000,
             "spec": """# Zero-Downtime Express to Fastify API Migration
 Incremental strangler-fig migration of public REST routes from Express 4 to Fastify 5 with automated parity verification.
@@ -257,7 +257,7 @@ Port all core public endpoints to Fastify with TypeBox schema validation, achiev
 ## Acceptance criteria
 - [x] 100% of migrated routes match Express status codes, headers, and error envelopes on shadow-traffic replay.
 - [x] Canary proxy shifts traffic 5% -> 50% -> 100% with <30s rollback.
-- [x] All unit and contract suites passReview Gate verification.
+- [x] All unit and contract suites pass Review Gate verification.
 """,
             "units": [
                 ("U1", "Capture Express golden request/response fixtures", "chore", "done", "medium", 2, 1, "codex", [],
@@ -353,7 +353,7 @@ async def seed_demo_workspace(
                     "1. Read `AGENTS.md` and relevant Context Vault ADRs before editing.\n"
                     f"2. Restrict changes strictly to: `{', '.join(files)}`.\n"
                     f"3. Respect mission constraints: {item['constraints']}\n"
-                    "4. Run the verification suite and submit `git diff` to the Archon Review Gate."
+                    "4. Run the verification suite and submit `git diff` to the Meridian Review Gate."
                 ),
                 "status": st,
                 "priority": risk,

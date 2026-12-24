@@ -48,7 +48,7 @@ export function CoreFallback({ chapter = 0 }) {
         transition={{ duration: 0.6 }}
       >
         <defs>
-          <linearGradient id="archonBronze" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id="meridianBronze" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#CCA96A" />
             <stop offset="100%" stopColor="#83622B" />
           </linearGradient>
