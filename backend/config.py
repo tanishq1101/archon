@@ -35,9 +35,10 @@ FALLBACK_MODELS = [
     if m.strip()
 ]
 
-SQLITE_PATH = Path(
-    os.environ.get("SQLITE_PATH", str(ROOT_DIR / ".data" / "meridian.db"))
-).expanduser()
+_DEFAULT_SQLITE_PATH = (
+    "/tmp/meridian.db" if os.environ.get("VERCEL") else str(ROOT_DIR / ".data" / "meridian.db")
+)
+SQLITE_PATH = Path(os.environ.get("SQLITE_PATH", _DEFAULT_SQLITE_PATH)).expanduser()
 
 # "supabase" | "sqlite" | "memory".
 # Defaults to supabase when credentials exist, otherwise persistent sqlite locally.

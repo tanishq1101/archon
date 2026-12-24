@@ -391,23 +391,31 @@ class Database:
             self.community_blueprints = MemoryTable("community_blueprints")
             self.community_guilds = MemoryTable("community_guilds")
         elif config.DATA_BACKEND == "sqlite":
-            lock = threading.Lock()
-            path = config.SQLITE_PATH
-            self.missions = SQLiteTable(path, "missions", lock)
-            self.units = SQLiteTable(path, "units", lock)
-            self.vault = SQLiteTable(path, "vault", lock)
-            self.events = SQLiteTable(path, "events", lock)
-            self.community_posts = SQLiteTable(path, "community_posts", lock)
-            self.community_blueprints = SQLiteTable(path, "community_blueprints", lock)
-            self.community_guilds = SQLiteTable(path, "community_guilds", lock)
+            try:
+                lock = threading.Lock()
+                path = config.SQLITE_PATH
+                self.missions = SQLiteTable(path, "missions", lock)
+                self.units = SQLiteTable(path, "units", lock)
+                self.vault = SQLiteTable(path, "vault", lock)
+                self.events = SQLiteTable(path, "events", lock)
+                self.community_posts = SQLiteTable(path, "community_posts", lock)
+                self.community_blueprints = SQLiteTable(path, "community_blueprints", lock)
+                self.community_guilds = SQLiteTable(path, "community_guilds", lock)
+            except (OSError, sqlite3.Error) as exc:
+                logger.warning("SQLite storage unavailable at %s (%s); falling back to in-memory storage.", config.SQLITE_PATH, exc)
+                self.backend = "memory"
+                self._init_memory()
         else:
-            self.missions = MemoryTable("missions")
-            self.units = MemoryTable("units")
-            self.vault = MemoryTable("vault")
-            self.events = MemoryTable("events")
-            self.community_posts = MemoryTable("community_posts")
-            self.community_blueprints = MemoryTable("community_blueprints")
-            self.community_guilds = MemoryTable("community_guilds")
+            self._init_memory()
+
+    def _init_memory(self):
+        self.missions = MemoryTable("missions")
+        self.units = MemoryTable("units")
+        self.vault = MemoryTable("vault")
+        self.events = MemoryTable("events")
+        self.community_posts = MemoryTable("community_posts")
+        self.community_blueprints = MemoryTable("community_blueprints")
+        self.community_guilds = MemoryTable("community_guilds")
 
 
 db = Database()

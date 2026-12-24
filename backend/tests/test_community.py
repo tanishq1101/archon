@@ -91,8 +91,8 @@ def test_post_edit_delete_trending_tags_and_unique_covers(client):
     blueprints = client.get("/api/community/blueprints", headers=USER_A).json()
     gdata = client.get("/api/community/guilds", headers=USER_A).json()
     seeded_covers = (
-        [p["cover"] for p in posts if p["id"].startswith("post-0")]
-        + [b["cover"] for b in blueprints if b["id"].startswith("bp-0")]
+        [p["cover"] for p in posts if p["id"].startswith("post-0") and len(p["id"]) == 7]
+        + [b["cover"] for b in blueprints if b["id"].startswith("bp-0") and len(b["id"]) == 5]
         + [g["cover"] for g in gdata["guilds"]]
         + [f["cover"] for f in gdata["fellows"]]
     )
