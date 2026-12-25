@@ -271,8 +271,8 @@ export default function Legal({ kind }) {
   const isPrivacy = kind === "privacy";
   const sections = isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS;
   const docTitle = isPrivacy ? "Privacy Policy" : "Terms & Conditions";
-  const docCode = isPrivacy ? "DOC-GOV-PRIV-04" : "DOC-GOV-TERM-04";
-  const effectiveDate = "December 19, 2026";
+  const docCode = isPrivacy ? "DOC-GOV-PRIV-05" : "DOC-GOV-TERM-05";
+  const effectiveDate = "December 25, 2026";
 
   const handleCopy = () => {
     const md = sectionsToMarkdown(docTitle, effectiveDate, sections);
@@ -343,7 +343,7 @@ export default function Legal({ kind }) {
             <div className="mt-4 flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-wider text-ink-3">
               <span>Effective: {effectiveDate}</span>
               <span>·</span>
-              <span>Edition IV · Production &amp; Local Mode</span>
+              <span>Edition V · Production &amp; Local Mode</span>
             </div>
           </div>
 

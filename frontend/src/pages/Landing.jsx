@@ -92,8 +92,8 @@ const FALLBACK_OVERVIEW = {
   featured_posts: [
     {
       id: "post-01",
-      title: "Splitting a 400-File TypeScript Billing Service Across Four Agents Without Merge Conflicts",
-      summary: "Breaking a legacy billing codebase into 11 scoped tasks with strict folder ownership so Claude Code and Codex run safely in parallel.",
+      title: "How to Split a Billing Service Across Agents Without Colliding Edits",
+      summary: "Give each unit its own files and ship shared types first, so agents working in parallel don't overwrite each other.",
       category: "Architecture",
       cover: "/images/eng-workspace-terminal.jpg",
       author: { name: "Elena Vance", role: "Staff Backend Engineer", initials: "EV" },
@@ -103,7 +103,7 @@ const FALLBACK_OVERVIEW = {
     {
       id: "post-02",
       title: "Catching Hardcoded Keys and Missing Tenant Filters Before Code Review",
-      summary: "Turning SOC2 and internal security checklists into repeatable Review Gate checks for every agent pull request.",
+      summary: "Turn your security checklist into acceptance criteria that every agent-written diff is checked against.",
       category: "Security",
       cover: "/images/study-horology-gears.jpg",
       author: { name: "Marcus Osei", role: "Security Engineering Lead", initials: "MO" },
