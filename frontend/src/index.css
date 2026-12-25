@@ -113,6 +113,13 @@
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-paper-100/70 px-2.5 py-0.5 font-mono text-[11px] text-ink-2;
   }
+  /* Card grids become a single swipeable row on phones. */
+  .rail-mobile {
+    @apply -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-3 sm:mx-0 sm:grid sm:overflow-visible sm:px-0 sm:pb-0;
+  }
+  .rail-mobile > * {
+    @apply w-[80%] shrink-0 snap-start sm:w-auto;
+  }
   .kbd {
     @apply rounded-md border border-line-strong bg-paper-100 px-1.5 py-0.5 font-mono text-[10px] leading-4 text-ink-3;
   }

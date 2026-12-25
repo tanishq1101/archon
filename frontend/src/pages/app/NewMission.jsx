@@ -14,7 +14,7 @@ const BUDGETS = [250_000, 500_000, 1_000_000, 1_500_000, 3_000_000, 6_000_000, 1
 
 function Field({ n, label, hint, children, optional }) {
   return (
-    <div className="grid border-b border-line last:border-b-0 md:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 border-b border-line last:border-b-0 md:grid-cols-[200px_minmax(0,1fr)]">
       <div className="border-line px-6 pb-2 pt-6 md:border-r md:pb-6">
         <div className="font-mono text-[10.5px] font-medium text-sig-deep">{n}</div>
         <label className="mt-1 block text-[14.5px] font-semibold text-ink">{label}</label>
@@ -95,7 +95,6 @@ export default function NewMission() {
   return (
     <div>
       <PageHeader
-        eyebrow={draft ? "Cloned From Collective Blueprint" : "Step 02 · Author Mission Charter"}
         title="What should exist when this ships?"
         description="Pick one of the complete production sample templates below or write your own brief. Meridian compiles a Vault-grounded Specification Charter and a parallel DAG work graph."
       />
@@ -108,7 +107,7 @@ export default function NewMission() {
           </span>
           <span className="font-mono text-[10.5px] text-ink-3">Pre-fills intent, stack, constraints &amp; token cap</span>
         </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
           {MISSION_SAMPLE_PRESETS.map((preset) => {
             const on = activePresetId === preset.id;
             return (
@@ -143,7 +142,7 @@ export default function NewMission() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="grid gap-7 xl:grid-cols-[minmax(0,1.65fr)_360px]">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-7 xl:grid-cols-[minmax(0,1.65fr)_360px]">
         <div className="sheet min-w-0 overflow-hidden">
           <div className="sheet-head bg-paper-100/70">
             <span className="label text-ink">Mission Charter Brief</span>
@@ -264,7 +263,7 @@ export default function NewMission() {
           </Field>
 
           <Field n="05" label="Autonomy Governance" hint="Controls merge approval policy">
-            <div className="grid gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {AUTONOMY.map((a) => {
                 const on = form.autonomy === a.id;
                 return (

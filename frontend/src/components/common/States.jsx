@@ -40,17 +40,11 @@ export function ErrorNote({ children }) {
   );
 }
 
-export function PageHeader({ eyebrow, title, description, actions, media }) {
+export function PageHeader({ title, description, actions, media }) {
   return (
     <div className="mb-8 border-b border-line pb-6">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          {eyebrow && (
-            <div className="mb-2.5 flex items-center gap-2.5">
-              <span className="h-px w-6 bg-sig" />
-              <span className="label text-sig-deep">{eyebrow}</span>
-            </div>
-          )}
           <h1 className="title text-[36px] text-ink sm:text-[46px]">{title}</h1>
           {description && <p className="mt-3 max-w-2xl text-[15px] leading-7 text-ink-3">{description}</p>}
         </div>

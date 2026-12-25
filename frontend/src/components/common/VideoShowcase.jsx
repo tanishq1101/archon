@@ -11,9 +11,7 @@ export default function VideoShowcase({
   src,
   poster,
   title,
-  eyebrow,
   caption,
-  duration,
   className,
   aspect = "aspect-video",
   compact = false,
@@ -56,63 +54,40 @@ export default function VideoShowcase({
   }, []);
 
   return (
-    <div
+    <figure
       ref={wrapRef}
-      className={cn(
-        "group relative overflow-hidden rounded-2xl border border-white/10 bg-forest-deep shadow-panel",
-        aspect,
-        className,
-      )}
+      className={cn("overflow-hidden rounded-2xl border border-white/10 bg-forest-mid shadow-panel", className)}
     >
-      <video
-        ref={videoRef}
-        src={src}
-        poster={poster}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="metadata"
-        disablePictureInPicture
-        onTimeUpdate={(e) => {
-          const el = e.currentTarget;
-          if (barRef.current && el.duration) {
-            barRef.current.style.width = `${(el.currentTime / el.duration) * 100}%`;
-          }
-        }}
-        className="pointer-events-none h-full w-full select-none object-cover"
-      />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-forest-deep/90 via-forest-deep/15 to-transparent" />
-
-      <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2", compact ? "p-3" : "p-5")}>
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            {eyebrow && (
-              <div className="mb-1 flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-sig-light">
-                <span className="h-1.5 w-1.5 rounded-full bg-go-light" />
-                {eyebrow}
-              </div>
-            )}
-            {title && (
-              <div className={cn("truncate font-serif text-paper-50", compact ? "text-[14px] leading-snug" : "text-[20px] leading-tight")}>
-                {title}
-              </div>
-            )}
-            {caption && !compact && (
-              <p className="mt-1 line-clamp-1 text-[12px] text-paper-200/75">{caption}</p>
-            )}
-          </div>
-          {duration && !compact && (
-            <span className="shrink-0 rounded-full border border-white/15 bg-forest-deep/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-paper-200">
-              Auto · {duration}
-            </span>
-          )}
-        </div>
-
-        <div className="h-1 w-full overflow-hidden rounded-full bg-white/15">
-          <div ref={barRef} className="h-full w-0 rounded-full bg-sig-light transition-[width] duration-150" />
+      <div className={cn("relative bg-forest-deep", aspect)}>
+        <video
+          ref={videoRef}
+          src={src}
+          poster={poster}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          disablePictureInPicture
+          aria-label={title}
+          onTimeUpdate={(e) => {
+            const el = e.currentTarget;
+            if (barRef.current && el.duration) {
+              barRef.current.style.width = `${(el.currentTime / el.duration) * 100}%`;
+            }
+          }}
+          className="pointer-events-none h-full w-full select-none object-cover"
+        />
+        <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
+          <div ref={barRef} className="h-full w-0 bg-sig-light transition-[width] duration-150" />
         </div>
       </div>
-    </div>
+      {(title || caption) && (
+        <figcaption className={compact ? "p-3" : "px-5 py-4"}>
+          {title && <div className="font-serif text-[18px] leading-snug text-paper-50">{title}</div>}
+          {caption && !compact && <p className="mt-1 text-[13px] leading-5 text-paper-200/75">{caption}</p>}
+        </figcaption>
+      )}
+    </figure>
   );
 }

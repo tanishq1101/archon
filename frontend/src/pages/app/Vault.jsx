@@ -133,7 +133,7 @@ function DocEditor({ open, doc, missions, onClose, onSaved }) {
                 </div>
               )}
               <input value={form.title} onChange={set("title")} placeholder="Title, e.g. API Error Envelope Standard" className="field text-base" />
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <select value={form.kind} onChange={set("kind")} className="field">
                   {Object.entries(VAULT_KINDS).map(([k, l]) => (
                     <option key={k} value={k}>{l}</option>
@@ -421,7 +421,6 @@ export default function Vault() {
   return (
     <div>
       <PageHeader
-        eyebrow={`Team Memory · ${docs.length} records`}
         title="Context Vault"
         description="Architecture decisions, API contracts, conventions, and runbooks that ground every mission spec and compile into AGENTS.md."
         actions={

@@ -171,7 +171,7 @@ function ComposerModal({ open, initialPost, onClose, onSaved }) {
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="label mb-1.5 block">Category</label>
                   <select value={form.category} onChange={set("category")} className="field">
@@ -358,9 +358,8 @@ export default function Community() {
   return (
     <div>
       <PageHeader
-        eyebrow="Engineering Community"
         title="Engineering Posts & Discussions"
-        description="Practical write-ups, benchmark results, security lessons, and workflow guides shared by engineers running coding agents in production."
+        description="Practical write-ups, benchmark results, security lessons, and workflow guides for people running coding agents. Entries marked Sample ship with Meridian."
         actions={
           <button type="button" onClick={() => setComposer({ open: true, post: null })} className="btn-primary">
             <PenSquare className="h-4 w-4" /> Write a Post
@@ -407,13 +406,13 @@ export default function Community() {
         </div>
       </div>
 
-      <div className="grid gap-7 xl:grid-cols-[minmax(0,1.68fr)_340px]">
+      <div className="grid grid-cols-1 gap-7 xl:grid-cols-[minmax(0,1.68fr)_340px]">
         {/* Main Feed */}
         <div className="space-y-5">
           {loading && !posts.length ? (
             <div className="space-y-5" aria-busy="true">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="grid overflow-hidden rounded-2xl border border-line bg-paper-50 shadow-card sm:grid-cols-[248px_minmax(0,1fr)]">
+                <div key={i} className="grid grid-cols-1 overflow-hidden rounded-2xl border border-line bg-paper-50 shadow-card sm:grid-cols-[248px_minmax(0,1fr)]">
                   <div className="skeleton-dark min-h-[200px] rounded-none border-0" />
                   <div className="space-y-3 p-6">
                     <div className="skeleton h-4 w-44 rounded-full" />
@@ -459,7 +458,7 @@ export default function Community() {
                   transition={{ delay: Math.min(idx * 0.035, 0.25), duration: 0.35 }}
                   className="sheet-interactive overflow-hidden"
                 >
-                  <div className="grid sm:grid-cols-[248px_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 sm:grid-cols-[248px_minmax(0,1fr)]">
                     <div className="relative aspect-[16/10] overflow-hidden bg-forest-deep sm:aspect-auto sm:h-full">
                       <img src={post.cover} alt={post.title} className="h-full w-full object-cover transition-transform duration-700 hover:scale-105" />
                       <span className="absolute left-3 top-3 rounded-full bg-forest-deep/80 px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-sig-light backdrop-blur-md">
@@ -484,8 +483,11 @@ export default function Community() {
                               </div>
                             </div>
                           </div>
-                          <span className="hidden rounded-full bg-paper-100 px-2.5 py-0.5 font-mono text-[10px] text-ink-3 sm:inline">
-                            {post.guild}
+                          <span className="flex items-center gap-1.5">
+                            {post.sample && <span className="chip text-[10px]">Sample</span>}
+                            <span className="hidden rounded-full bg-paper-100 px-2.5 py-0.5 font-mono text-[10px] text-ink-3 sm:inline">
+                              {post.guild}
+                            </span>
                           </span>
                         </div>
 
@@ -682,8 +684,7 @@ export default function Community() {
 
           <div className="sheet overflow-hidden">
             <div className="sheet-head">
-              <span className="label text-ink">Active Contributors</span>
-              <span className="label">top authors</span>
+              <span className="label text-ink">{posts.every((p) => p.sample) ? "Sample authors" : "Active contributors"}</span>
             </div>
             <div className="divide-y divide-line">
               {contributors.map((a) => (

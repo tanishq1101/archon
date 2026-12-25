@@ -105,7 +105,7 @@ function PublishModal({ open, onClose, onCreated }) {
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto p-6">
               <ErrorNote>{err}</ErrorNote>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="label mb-1.5 block">Blueprint Title</span>
                   <input required minLength={4} value={form.title} onChange={set("title")} placeholder="Multi-Region Webhook Relay" className="field" />
@@ -127,7 +127,7 @@ function PublishModal({ open, onClose, onCreated }) {
                 <span className="label mb-1.5 block">Mission Intent Prompt</span>
                 <textarea required minLength={10} rows={3} value={form.intent} onChange={set("intent")} placeholder="Exact engineering requirements cloned into New Mission…" className="field leading-6" />
               </label>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="label mb-1.5 block">Stack (comma separated)</span>
                   <input value={form.stackText} onChange={set("stackText")} className="field font-mono text-[12.5px]" />
@@ -246,9 +246,8 @@ export default function Blueprints() {
   return (
     <div>
       <PageHeader
-        eyebrow="Shared Templates · Ready to Fork"
         title="Agent Blueprints"
-        description="Ready-to-use mission templates with tested specs, file boundaries, and multi-wave work graphs. Clone any blueprint into the editor or launch and compile it right away."
+        description="Ready-to-use mission templates with specs, file boundaries, and multi-wave work graphs. Clone any blueprint into the editor or launch and compile it right away."
         actions={
           <button type="button" onClick={() => setPublishOpen(true)} className="btn-primary">
             <Plus className="h-4 w-4" /> Publish Blueprint
@@ -311,7 +310,7 @@ export default function Blueprints() {
           </div>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((bp, idx) => (
             <motion.div
               key={bp.id}
@@ -332,6 +331,11 @@ export default function Blueprints() {
                 <span className="absolute left-3.5 top-3.5 rounded-full bg-forest-deep/75 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-sig-light backdrop-blur-md">
                   {bp.category}
                 </span>
+                {bp.sample && (
+                  <span className="absolute left-3.5 top-11 rounded-full bg-paper-50/90 px-2.5 py-0.5 font-mono text-[10px] text-ink-2">
+                    Sample
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={(e) => toggleStar(e, bp.id)}

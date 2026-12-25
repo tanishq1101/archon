@@ -57,13 +57,14 @@ const PRIVACY_SECTIONS = [
   {
     id: "model-routing",
     num: "04",
-    title: "AI Model Routing & Zero-Training Guarantee (BYOK)",
+    title: "AI Model Providers & Your Data",
     paragraphs: [
-      "Meridian never trains, fine-tunes, or sells foundation models on your mission specifications, Context Vault ADRs, or submitted code diffs.",
+      "Meridian does not train, fine-tune or sell models on your mission specifications, Context Vault records or submitted diffs. When a model provider is configured, the text needed for each request is sent to that provider, and the provider's terms govern what it does with it.",
     ],
     bullets: [
       "Deterministic Local Engine (`AI_PROVIDER=mock`): Executes 100% locally in Python with zero outbound network calls—ideal for air-gapped evaluation, automated tests, and offline planning.",
-      "Bring-Your-Own-Key OpenRouter (`AI_PROVIDER=openrouter`): When configured with your `OPENROUTER_API_KEY`, prompts and diffs are transmitted over TLS 1.3 directly to OpenRouter (`https://openrouter.ai/api/v1/chat/completions`) using your configured primary and fallback models.",
+      "Google Gemini API: with a Gemini key configured, prompts, vault excerpts and diffs are sent over TLS to `generativelanguage.googleapis.com`. On Google's unpaid tier, Google may use this content to improve its products and human reviewers may read it. On the paid tier, Google states that it does not use it to improve its products. Do not submit confidential or personal information unless the deployment uses a paid key.",
+      "Bring-Your-Own-Key OpenRouter (`AI_PROVIDER=openrouter`): Used when no Gemini key is set, or if Gemini fails. Prompts and diffs are transmitted over TLS 1.3 directly to OpenRouter (`https://openrouter.ai/api/v1/chat/completions`) using your configured primary and fallback models.",
       "Credential Hygiene Best Practice: Even with strict transport encryption, you should sanitize live production secrets (`sk_live_*`, database passwords, private PEM keys) before pasting diffs into any model-backed review workflow. Meridian's deterministic pre-scanner actively flags accidental secret strings.",
     ],
   },
@@ -95,6 +96,7 @@ const PRIVACY_SECTIONS = [
     bullets: [
       "Clerk (Authentication & Identity Verification — United States / Global Edge)",
       "Supabase (Managed PostgreSQL Storage with Row-Level Security — Configurable Region)",
+      "Google Gemini API (Language model — Invoked only when a Gemini key is configured)",
       "OpenRouter (User-Configured LLM API Gateway — Invoked only when `OPENROUTER_API_KEY` is enabled)",
       "Vercel / Cloud Container Host (HTTPS Frontend & FastAPI Stateless Compute)",
     ],
@@ -197,7 +199,7 @@ const TERMS_SECTIONS = [
     num: "06",
     title: "Bring-Your-Own-Key (BYOK) & Third-Party AI Terms",
     paragraphs: [
-      "When operating Meridian with your own `OPENROUTER_API_KEY` or external model endpoints, your model usage is additionally subject to OpenRouter's and the selected model provider's terms of service and usage billing.",
+      "Model usage is also subject to the terms and billing of the configured provider: the Gemini API Additional Terms for Google, or OpenRouter's terms and those of the model it routes to.",
       "Token budgets displayed on Meridian missions and work units (`est_tokens` and `actual_tokens`) are engineering planning estimates to help bound context size and cost; actual billed token counts are determined by your upstream model provider's tokenizer.",
     ],
   },
@@ -255,6 +257,15 @@ function sectionsToMarkdown(title, updated, sections) {
   });
   return out.join("\n");
 }
+
+const withCode = (text) =>
+  text.split("`").map((part, i) =>
+    i % 2 ? (
+      <code key={i} className="rounded bg-paper-50 px-1 font-mono text-[12.5px] text-ink">{part}</code>
+    ) : (
+      part
+    ),
+  );
 
 export default function Legal({ kind }) {
   const isPrivacy = kind === "privacy";
@@ -317,7 +328,7 @@ export default function Legal({ kind }) {
         </div>
 
         {/* Hero Header */}
-        <div className="mt-8 grid gap-6 border-b border-line pb-8 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div className="mt-8 grid grid-cols-1 gap-6 border-b border-line pb-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
             <div className="mb-3 flex items-center gap-2.5">
               <span className="h-px w-7 bg-sig" />
@@ -350,12 +361,12 @@ export default function Legal({ kind }) {
         </div>
 
         {/* 3 Core Commitments Summary Strip */}
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
           {[
             [
               ShieldCheck,
-              "Zero Model Training",
-              "Meridian never trains AI models on your private specifications, Context Vault ADRs, or repository diffs.",
+              "No Training by Meridian",
+              "Meridian does not train models on your work. The model provider's terms govern what it does with prompts.",
             ],
             [
               FileCheck2,
@@ -381,7 +392,7 @@ export default function Legal({ kind }) {
         </div>
 
         {/* Two-Column Structured Legal Body: Sticky TOC + Numbered Clauses */}
-        <div className="mt-10 grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+        <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
           <aside className="sheet overflow-hidden lg:sticky lg:top-24">
             <div className="sheet-head bg-paper-100/70">
               <span className="label text-ink">Contents · {sections.length} Clauses</span>
@@ -432,7 +443,7 @@ export default function Legal({ kind }) {
                     {s.bullets.map((b, idx) => (
                       <li key={idx} className="flex items-start gap-2.5">
                         <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-go" />
-                        <span>{b}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{withCode(b)}</span>
                       </li>
                     ))}
                   </ul>

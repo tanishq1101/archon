@@ -245,7 +245,7 @@ export function AuditScanLoader({ label = "Scanning diff against acceptance crit
 export function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading Command Center">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="skeleton-dark h-36 p-6">
           <div className="h-3 w-24 rounded-full bg-white/10" />
           <div className="mt-5 h-10 w-16 rounded-xl bg-white/10" />
@@ -259,7 +259,7 @@ export function DashboardSkeleton() {
           </div>
         ))}
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <div className="skeleton h-64" />
           <div className="skeleton h-52" />
@@ -313,7 +313,7 @@ export function DetailSkeleton() {
         <div className="skeleton h-10 w-80 rounded-full" />
         <div className="skeleton h-10 w-72 rounded-full" />
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_310px]">
         <div className="skeleton h-[460px]" />
         <div className="space-y-4">
           <div className="skeleton h-56" />

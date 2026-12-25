@@ -355,13 +355,12 @@ export default function ReviewGate() {
   return (
     <div>
       <PageHeader
-        eyebrow="Step 05 · Deterministic Diff Verification"
         title="Nothing merges on an agent's word"
         description="Select a mission work unit (or run an ad-hoc check), load a sample diff or paste `git diff`, and audit every acceptance criterion, file boundary, and security rule."
       />
 
       {/* Concise 3-Step Review Gate How-To Strip */}
-      <div className="mb-6 grid gap-3 rounded-2xl border border-line bg-paper-50 p-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-line bg-paper-50 p-4 sm:grid-cols-3">
         {[
           ["01 · Choose Unit or Ad-Hoc", "Link a mission unit to load its exact file scope and acceptance checks automatically."],
           ["02 · Paste Diff or Load Sample", "Paste `git diff main...branch` from your terminal—or click any sample preset below to test immediately."],
@@ -374,7 +373,7 @@ export default function ReviewGate() {
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="space-y-5">
           <div className="sheet min-w-0 overflow-hidden">
             <div className="sheet-head bg-paper-100/70">
@@ -382,7 +381,7 @@ export default function ReviewGate() {
               <span className="chip">{unit ? `${unit.key} · Scope Locked` : "Ad-Hoc Audit"}</span>
             </div>
             <div className="space-y-5 p-6">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="label mb-1.5 block">Mission</span>
                   <select

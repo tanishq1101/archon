@@ -41,7 +41,7 @@ const COLS = [
     [
       ["Privacy Policy", "/privacy"],
       ["Terms & Conditions", "/terms"],
-      ["BYOK & Zero-Training Policy", "/privacy#model-routing"],
+      ["AI Providers & Your Data", "/privacy#model-routing"],
       ["Data Export & Hard Deletion", "/privacy#retention-deletion"],
       ["Acceptable Agent Use", "/terms#acceptable-use"],
       ["Review Gate Disclaimer", "/terms#review-disclaimer"],
@@ -107,7 +107,7 @@ export default function Footer() {
 
       {/* Main 5-Column Directory */}
       <div className="mx-auto max-w-[1380px] px-5 py-16 md:px-10 md:py-20">
-        <div className="grid gap-12 lg:grid-cols-[1.55fr_1fr_1fr_1fr_1.1fr]">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.55fr_1fr_1fr_1fr_1.1fr]">
           <div>
             <Logo dark />
             <p className="mt-5 max-w-sm text-[14px] leading-7 text-paper-300/85">
@@ -122,7 +122,7 @@ export default function Footer() {
                 <span>{badge.text}</span>
               </div>
               <p className="text-[12.5px] leading-5 text-paper-300/75">
-                Persistent SQLite &amp; Supabase RLS ready · OpenRouter BYOK · Private repositories &amp; diffs never used for model training.
+                Meridian does not train on your work. Model calls go to the provider set on the server, under its terms.
               </p>
             </div>
 
@@ -156,7 +156,7 @@ export default function Footer() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>© {new Date().getFullYear()} Meridian Engineering Control Plane</span>
             <span className="hidden text-white/20 sm:inline">·</span>
-            <span>Bring Your Own Model via OpenRouter</span>
+            <span>Runs on Gemini or OpenRouter</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-5">

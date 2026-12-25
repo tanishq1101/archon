@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Check, Layers, MapPin, MessageSquare, Plus, Rocket, Search, Users, X } from "lucide-react";
+import { ArrowUpRight, Check, Layers, MapPin, MessageSquare, Plus, Search, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { useModal } from "@/hooks/useModal";
 import { api, errorMessage } from "@/lib/api";
@@ -57,7 +57,7 @@ function GuildDetailModal({ guildId, onClose, onToggleJoin }) {
                   <div className="absolute bottom-4 left-6 right-6 flex flex-wrap items-end justify-between gap-3">
                     <div>
                       <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">
-                        {guild.members.toLocaleString()} members · Lead: {guild.lead}
+                        {guild.members ? `${guild.members.toLocaleString()} joined` : "Open to join"}, {guild.sample ? "sample lead" : "lead"}: {guild.lead}
                       </div>
                       <h2 className="title mt-1 text-[30px] text-paper-50">{guild.name}</h2>
                     </div>
@@ -86,7 +86,7 @@ function GuildDetailModal({ guildId, onClose, onToggleJoin }) {
                     </div>
                   )}
 
-                  <div className="grid gap-5 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     <div>
                       <div className="mb-2.5 flex items-center justify-between">
                         <span className="label text-ink">Recent Posts</span>
@@ -197,7 +197,6 @@ export default function Guilds() {
   return (
     <div className="space-y-12">
       <PageHeader
-        eyebrow="Engineering Community · Working Groups"
         title="Working Groups & Maintainers"
         description="Join focused engineering groups sharing agent workflow standards, security rules, and reusable mission templates. Click any group to view its lead, posts, and blueprints."
       />
@@ -246,7 +245,7 @@ export default function Guilds() {
             </button>
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {shownGuilds.map((g, i) => (
               <motion.div
                 key={g.id}
@@ -260,9 +259,9 @@ export default function Guilds() {
                   <img src={g.cover} alt={g.name} className="h-full w-full object-cover transition-transform duration-700 hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/80 via-transparent to-transparent" />
                   <div className="absolute bottom-3 left-4 flex items-center gap-3 font-mono text-[11px] text-paper-100">
-                    <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5 text-sig-light" /> {g.members.toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5 text-sig-light" /> {g.members ? `${g.members.toLocaleString()} joined` : "Open to join"}</span>
                     <span>·</span>
-                    <span className="flex items-center gap-1"><Layers className="h-3.5 w-3.5" /> {g.blueprints} blueprints</span>
+                    <span className="flex items-center gap-1"><Layers className="h-3.5 w-3.5" /> {g.blueprints} {g.blueprints === 1 ? "blueprint" : "blueprints"}</span>
                   </div>
                 </div>
                 <div className="flex flex-1 flex-col p-5">
@@ -274,7 +273,7 @@ export default function Guilds() {
                     ))}
                   </div>
                   <div className="mt-auto flex items-center justify-between border-t border-line pt-4">
-                    <span className="text-[12px] text-ink-3">Lead: <strong className="text-ink">{g.lead}</strong></span>
+                    <span className="text-[12px] text-ink-3">{g.sample ? "Sample lead" : "Lead"}: <strong className="text-ink">{g.lead}</strong></span>
                     <button
                       type="button"
                       onClick={(e) => toggleJoin(g.id, e)}
@@ -293,11 +292,11 @@ export default function Guilds() {
       {/* Maintainers Directory */}
       <section>
         <div className="mb-5">
-          <div className="label text-sig-deep">Active Maintainers</div>
+          <div className="label text-sig-deep">Sample profiles</div>
           <h2 className="title mt-1 text-[30px] text-ink">Maintainers &amp; Leads</h2>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {fellows.map((f, i) => (
             <motion.div
               key={f.id}
@@ -323,8 +322,7 @@ export default function Guilds() {
                 <div className="font-mono text-[11px] text-sig-deep">{f.role}</div>
                 <p className="mt-2.5 text-[13.5px] leading-6 text-ink-3">{f.bio}</p>
                 <div className="mt-4 flex items-center gap-4 border-t border-line pt-3 font-mono text-[11px] text-ink-3">
-                  <span className="flex items-center gap-1"><Rocket className="h-3 w-3 text-forest" /> {f.missions_shipped} missions</span>
-                  <span className="flex items-center gap-1"><Layers className="h-3 w-3 text-sig" /> {f.blueprints} blueprints</span>
+                  <span className="flex items-center gap-1"><Layers className="h-3 w-3 text-sig" /> {f.blueprints} {f.blueprints === 1 ? "blueprint" : "blueprints"}</span>
                 </div>
               </div>
             </motion.div>

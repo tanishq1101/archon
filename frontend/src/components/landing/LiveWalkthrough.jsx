@@ -17,7 +17,7 @@ const STAGES = [
     num: "01",
     tab: "Vault & Spec",
     eyebrow: "Stage 01 · Ground Intent in Your Context Vault",
-    headline: "One sentence of intent becomes a falsifiable engineering charter.",
+    headline: "One sentence of intent becomes a spec you can test.",
     sub: "Meridian retrieves your team's ADRs, API contracts, and security invariants before compiling checkable acceptance criteria.",
     icon: BookOpenCheck,
   },
@@ -27,7 +27,7 @@ const STAGES = [
     tab: "Work Graph",
     eyebrow: "Stage 02 · Cycle-Free Parallel Work Graph (DAG)",
     headline: "Decompose into zero-collision waves with strict file ownership.",
-    sub: "Units in the same wave never touch overlapping paths—eliminating merge conflicts across Claude Code, Codex, and Cursor.",
+    sub: "Units in the same wave never touch overlapping paths, which avoids merge conflicts across Claude Code, Codex, and Cursor.",
     icon: Network,
   },
   {
@@ -36,7 +36,7 @@ const STAGES = [
     tab: "Agent Dispatch",
     eyebrow: "Stage 03 · One-Click CLI & IDE Agent Dispatch",
     headline: "Every coding agent receives a surgical, vault-grounded brief.",
-    sub: "Run agents in your own terminal or IDE—Meridian generates exact prompts, file boundaries, and runnable verification commands.",
+    sub: "Run agents in your own terminal or IDE. Meridian generates exact prompts, file boundaries, and runnable verification commands.",
     icon: Terminal,
   },
   {
@@ -65,7 +65,7 @@ function VaultStageView() {
   ];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_1.15fr]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1.15fr]">
       <div className="space-y-4 rounded-2xl border border-white/10 bg-forest-mid/80 p-5">
         <div>
           <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">Operator Intent Brief</div>
@@ -162,7 +162,7 @@ function GraphStageView() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {waves.map((wave, wi) => (
           <div key={wave.label} className="rounded-2xl border border-white/10 bg-forest-mid/80 p-4">
             <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-sig-light">
@@ -260,7 +260,7 @@ function DispatchStageView() {
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {panes.map((pane, idx) => (
         <motion.div
           key={pane.unit}
@@ -327,7 +327,7 @@ function GateStageView() {
   ];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.1fr_1fr]">
       <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-forest-deep/95 p-5 shadow-panel">
         <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-paper-300/80">
           <span>Diff Submission · git diff main..agent/u5-export</span>
@@ -481,11 +481,7 @@ export default function LiveWalkthrough() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="mt-8"
           >
-            <div className="flex items-center gap-2.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-sig-light">
-              <stage.icon className="h-3.5 w-3.5" />
-              <span>{stage.eyebrow}</span>
-            </div>
-            <h2 className="display mt-2 max-w-4xl text-[32px] text-paper-50 sm:text-[42px] lg:text-[48px]">
+            <h2 className="display max-w-4xl text-[32px] text-paper-50 sm:text-[42px] lg:text-[48px]">
               {stage.headline}
             </h2>
             <p className="mt-2.5 max-w-2xl text-[14.5px] leading-7 text-paper-200/80">{stage.sub}</p>

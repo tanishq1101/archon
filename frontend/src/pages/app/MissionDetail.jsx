@@ -141,7 +141,7 @@ function MissionSettingsModal({ open, mission, onClose, onSaved }) {
                 <span className="label mb-1.5 block">Mission Title</span>
                 <input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="field" required />
               </label>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="label mb-1.5 block">Autonomy Policy</span>
                   <select value={form.autonomy} onChange={(e) => setForm((f) => ({ ...f, autonomy: e.target.value }))} className="field">

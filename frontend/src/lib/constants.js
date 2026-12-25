@@ -76,7 +76,7 @@ export const WORKFLOW_STEPS = [
     where: "Context Vault",
     to: "/app/vault",
     image: "/images/meridian-vault-monolith.jpg",
-    summary: "Store your ADRs, API error envelopes, tenant RLS rules, and deploy runbooks—then compile a single AGENTS.md for your repo.",
+    summary: "Store your ADRs, API error envelopes, tenant RLS rules, and deploy runbooks, then compile a single AGENTS.md for your repo.",
     deliverable: "Cited Vault Records + AGENTS.md",
   },
   {
@@ -85,7 +85,7 @@ export const WORKFLOW_STEPS = [
     where: "New Mission",
     to: "/app/missions/new",
     image: "/images/eng-whiteboard-review.jpg",
-    summary: "Write one sentence (or pick a sample preset), set stack, constraints, and token cap, and compile a falsifiable Specification Charter.",
+    summary: "Write one sentence (or pick a sample preset), set stack, constraints, and token cap, and compile a Specification Charter with checkable criteria.",
     deliverable: "Mission Charter + Acceptance Checks",
   },
   {
@@ -103,7 +103,7 @@ export const WORKFLOW_STEPS = [
     where: "CLI & IDE Handoff",
     to: "/app/missions",
     image: "/images/meridian-agent-dispatch.jpg",
-    summary: "Copy surgical prompts for Claude Code, Codex CLI, or Cursor Composer—or dispatch an entire ready wave as one markdown handoff.",
+    summary: "Copy surgical prompts for Claude Code, Codex CLI, or Cursor Composer, or dispatch an entire ready wave as one markdown handoff.",
     deliverable: "Scoped Agent CLI / IDE Prompts",
   },
   {

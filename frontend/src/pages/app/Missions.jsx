@@ -55,7 +55,6 @@ export default function Missions() {
   return (
     <div>
       <PageHeader
-        eyebrow={`Mission Portfolio · ${String(missions.length).padStart(2, "0")} charters`}
         title="Missions"
         description="Each mission encapsulates one engineering outcome, its compiled specification charter, and the parallel work graph your agents execute."
         actions={
@@ -125,7 +124,7 @@ export default function Missions() {
           }
         />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {shown.map((m, i) => {
             const cover = EDITORIAL_GALLERY[i % EDITORIAL_GALLERY.length].src;
             return (

@@ -54,7 +54,7 @@ export default function AuthPage({ mode }) {
   }, [user, demo, navigate, next]);
 
   return (
-    <div className="grid min-h-screen bg-paper lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid grid-cols-1 min-h-screen bg-paper lg:grid-cols-[1.15fr_1fr]">
       <div className="relative hidden overflow-hidden bg-forest-deep lg:flex lg:flex-col">
         <img
           src="/images/meridian-control-plane.jpg"

@@ -91,7 +91,7 @@ function QuickLauncher({ onCreated, onSeed, seeding }) {
 
   return (
     <div className="sheet overflow-hidden border-forest/15 bg-forest text-paper-50">
-      <div className="grid gap-5 p-6 lg:grid-cols-[1.45fr_auto] lg:items-center">
+      <div className="grid grid-cols-1 gap-5 p-6 lg:grid-cols-[1.45fr_auto] lg:items-center">
         <div>
           <div className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-sig-light">
             <Rocket className="h-3.5 w-3.5" /> Quick Mission Launcher
@@ -153,7 +153,7 @@ function WorkflowPipelineStrip() {
         <span className="label text-ink">How Meridian Works · 5-Step Engineering Pipeline</span>
         <span className="font-mono text-[10.5px] text-ink-3">Click any stage to jump directly</span>
       </div>
-      <div className="grid divide-y divide-line sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+      <div className="grid grid-cols-1 divide-y divide-line sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
         {WORKFLOW_STEPS.map((s) => (
           <Link
             key={s.step}
@@ -364,14 +364,6 @@ export default function CommandCenter() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={
-          new Date().toLocaleDateString("en-GB", {
-            weekday: "short",
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }).toUpperCase() + " · Operations Overview"
-        }
         title="Command Center"
         description="Track active missions, follow the 5-step creation pipeline, dispatch collision-free agent waves, and verify returned diffs."
         actions={
@@ -401,7 +393,7 @@ export default function CommandCenter() {
             <Cpu className="h-3.5 w-3.5 text-sig-deep" />
             AI Engine:{" "}
             <strong className="text-ink">
-              {runtime.ai === "openrouter" ? `OpenRouter (${runtime.model})` : "Domain-Aware Local Engine (BYOK Ready)"}
+              {runtime.ai === "gemini" ? `Gemini (${runtime.model})` : runtime.ai === "openrouter" ? `OpenRouter (${runtime.model})` : "Local engine (no model key)"}
             </strong>
           </span>
         </div>
@@ -425,7 +417,7 @@ export default function CommandCenter() {
         <DashboardSkeleton />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               accent
               label="Active Missions"
@@ -447,7 +439,7 @@ export default function CommandCenter() {
             />
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-6">
               {/* Actionable Attention Queue */}
               <AttentionQueue attention={data?.attention} onQuickMove={quickMoveUnit} busyId={busyUnitId} />
@@ -535,7 +527,7 @@ export default function CommandCenter() {
               </div>
 
               {/* Community Shortcuts */}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Link to="/app/community" className="sheet-interactive group flex items-center gap-4 p-4">
                   <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-forest-deep">
                     <img src="/images/meridian-agent-dispatch.jpg" alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />

@@ -570,7 +570,7 @@ export default function AppShell() {
         {/* Clean Console Footer Bar with Legal & Guide Links */}
         <footer className="border-t border-line bg-paper-100/55 px-4 py-4 sm:px-6 lg:px-10">
           <div className="mx-auto flex max-w-[1320px] flex-col justify-between gap-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-3 sm:flex-row sm:items-center">
-            <span>Meridian Engineering Control Plane · Zero Training on Private Diffs</span>
+            <span>Meridian Engineering Control Plane</span>
             <div className="flex flex-wrap items-center gap-4">
               <button type="button" onClick={() => setGuideOpen(true)} className="hover:text-sig-deep">
                 How It Works
