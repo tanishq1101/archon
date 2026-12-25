@@ -90,7 +90,7 @@
 
   /* Loading placeholder */
   .skeleton {
-    @apply relative overflow-hidden rounded-2xl border border-line/60;
+    @apply relative overflow-hidden rounded-xl;
     background: linear-gradient(
       105deg,
       #ece7dc 0%,

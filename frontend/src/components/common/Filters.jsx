@@ -18,8 +18,8 @@ export function Pills({ items, value, onChange, ariaLabel }) {
               on ? "bg-forest text-white" : "text-ink-2 hover:bg-paper-200/70 hover:text-ink",
             )}
           >
-            {label}
-            {count != null && <span className={cn("num ml-1.5 font-normal", on ? "text-white/70" : "text-ink-3")}>{count}</span>}
+            {label}{" "}
+            {count != null && <span className={cn("num ml-1 font-normal", on ? "text-white/70" : "text-ink-3")}>{count}</span>}
           </button>
         );
       })}

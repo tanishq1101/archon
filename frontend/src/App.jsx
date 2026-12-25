@@ -98,7 +98,9 @@ export default function App() {
       </Suspense>
       <Toaster
         theme="light"
-        position="bottom-right"
+        position="top-center"
+        visibleToasts={1}
+        duration={2600}
         toastOptions={{
           className: "!rounded-xl !border !border-line !bg-paper-50 !text-ink !shadow-card !font-sans",
           classNames: {

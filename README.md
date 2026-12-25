@@ -1,6 +1,6 @@
 # Meridian
 
-Engineering control plane for AI coding agents.
+Plan work for coding agents, and check what they hand back.
 
 Coding agents (Claude Code, Codex CLI, Cursor agents, Copilot's agent, Gemini CLI, Aider) are now strong at
 executing a well-scoped task and weak at three things around it: knowing what "done" means, knowing what
@@ -41,17 +41,20 @@ unit drawer. Units also record `started_at` and `completed_at`, so the drawer sh
 ## Stack
 
 - **Frontend:** Vite 7, React 19, React Router 7, Tailwind CSS 3, Framer Motion, three.js with
-  `@react-three/fiber` / `drei` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`). Type is
+  `@react-three/fiber` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`). Type is
   Newsreader (display), Plus Jakarta Sans (UI) and JetBrains Mono, loaded from Google Fonts in `index.html`.
 - **Backend:** FastAPI, SQLite (zero-config local persistence) or Supabase (Postgres with RLS), Clerk JWT
   verification (RS256 via JWKS), Google Gemini or OpenRouter for model calls with fallback models, slowapi rate limiting,
   structlog.
 
-The 3D scene (an isometric model of a work graph executing, with a review gate at the end) is lazy
-loaded on the landing page only. The console and sign-in pages never download three.js.
+The 3D scene on the landing page shows the four steps: a spec is cut into units, agents work through
+them in waves, a gate checks each wave and one unit goes back to be redone. The animation is a set of pure
+functions of time (`components/three/timeline.js`), so each step can be jumped to, paused, or shown as a
+still for people who prefer reduced motion. Browsers without WebGL 2 get a flat version. The console and
+sign-in pages never download three.js.
 
-Visual language: warm alabaster surfaces, a deep forest rail, and brushed-bronze signal accents for
-live work and the critical path. Units are drawn as strips with a status bar on the left edge.
+Console pages show the last response for a path at once and refresh it in the background
+(`lib/cache.js`, `hooks/useResource.js`). The cache is in memory and is emptied when the user changes.
 
 ---
 
@@ -143,7 +146,7 @@ All routes need `Authorization: Bearer <Clerk session token>`. Interactive docs 
 | `GET` `POST` `PUT` `DELETE` | `/api/vault` | Context documents. |
 | `POST` | `/api/vault/search` | Ranked retrieval. |
 | `POST` | `/api/ai/spec` | SSE. Streams the mission spec and saves it. |
-| `POST` | `/api/ai/decompose` | JSON. Builds the work graph from the spec. |
+| `POST` | `/api/ai/decompose` | Builds the work graph from the spec. JSON, or SSE with `stream: true`, which names each unit as it is planned. |
 | `POST` | `/api/ai/review` | SSE. Review gate verdict + autonomy policy transition. |
 | `POST` | `/api/ai/ask` | SSE. Vault answer with citations. |
 | `POST` | `/api/ai/context-file` | SSE. Compiles `AGENTS.md`. |

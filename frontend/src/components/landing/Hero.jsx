@@ -157,7 +157,7 @@ export default function Hero() {
                   },
                 })}
                 className={cn(
-                  "border-t-2 pt-3 text-left transition-colors",
+                  "flex flex-col items-start border-t-2 pt-3 text-left transition-colors",
                   on ? "border-ink" : "border-ink/15",
                   webgl && !on && "hover:border-ink/40",
                 )}

@@ -135,7 +135,7 @@ export default function ReviewGate() {
   const missionId = params.get("mission") || "";
   const unitId = params.get("unit") || "";
   const review = useStream();
-  const { data: missions } = useResource("/missions", { initial: [] });
+  const { data: missions, error: missionsError, reload: reloadMissions } = useResource("/missions", { initial: [] });
   const { data: units, loading: unitsLoading, reload: reloadUnits } = useResource(missionId ? `/units?mission_id=${missionId}` : null, { initial: [] });
   const [criteria, setCriteria] = useState("");
   const [diff, setDiff] = useState("");
@@ -208,6 +208,14 @@ export default function ReviewGate() {
       <PageHeader title="Review" description="Paste an agent's diff. Meridian checks it against the criteria and tells you what is missing." />
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
         <div className="min-w-0 space-y-6">
+          {missionsError && !missions.length && (
+            <ErrorNote>
+              Your missions didn&apos;t load, so only a loose diff can be reviewed.{" "}
+              <button type="button" onClick={reloadMissions} className="font-medium underline underline-offset-4">
+                Try again
+              </button>
+            </ErrorNote>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Mission">
               <select value={missionId} onChange={(e) => choose(e.target.value)} className="field" disabled={review.streaming}>
