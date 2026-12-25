@@ -1,4 +1,7 @@
-"""Model access: OpenRouter with model fallback, or a deterministic mock.
+"""Model access: Gemini first, OpenRouter as fallback, or a deterministic mock.
+
+Both providers speak the OpenAI chat-completions protocol, so one request path
+serves them and the client has a single SSE parser.
 
 The mock provider exists so the full product (and the test suite) runs with
 no API key. It is domain-aware, stack-aware, and grounded in Context Vault
@@ -11,7 +14,8 @@ import asyncio
 import json
 import logging
 import re
-from typing import AsyncIterator, List, Optional
+import time
+from typing import AsyncIterator, Iterator, List, NamedTuple, Optional
 
 import httpx
 
@@ -20,23 +24,94 @@ from backend import config, prompts
 logger = logging.getLogger(__name__)
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
+GEMINI_URL = f"{GEMINI_BASE}/chat/completions"
+
 UNAVAILABLE = "The AI service is temporarily unavailable. Please try again."
+KEY_REJECTED = "The AI provider rejected the server's API key. Check the key in the project settings."
+NO_CREDITS = "The AI provider account is out of credits."
+RATE_LIMITED = "The AI rate limit was reached. Wait a minute and try again."
+INTERRUPTED = "The response was cut off before it finished. Please try again."
 
 
 class AIError(Exception):
     pass
 
 
-def _headers():
-    return {
-        "Authorization": f"Bearer {config.OPENROUTER_API_KEY}",
-        "Content-Type": "application/json",
-        "X-Title": "Meridian",
-    }
+class _Target(NamedTuple):
+    provider: str
+    url: str
+    key: str
+    model: str
 
 
-def _models() -> List[str]:
-    return [config.DEFAULT_MODEL] + [m for m in config.FALLBACK_MODELS if m != config.DEFAULT_MODEL]
+def _targets() -> List[_Target]:
+    """Every (provider, model) worth trying, best first."""
+    targets = []
+    if config.GEMINI_API_KEY:
+        targets += [_Target("gemini", GEMINI_URL, config.GEMINI_API_KEY, m)
+                    for m in dict.fromkeys(config.GEMINI_MODELS)]
+    if config.OPENROUTER_API_KEY:
+        targets += [_Target("openrouter", OPENROUTER_URL, config.OPENROUTER_API_KEY, m)
+                    for m in dict.fromkeys([config.DEFAULT_MODEL] + config.FALLBACK_MODELS)]
+    return targets
+
+
+def primary_model() -> str:
+    if config.AI_PROVIDER == "mock":
+        return "local-deterministic"
+    return config.GEMINI_MODELS[0] if config.AI_PROVIDER == "gemini" else config.DEFAULT_MODEL
+
+
+def _headers(key: str) -> dict:
+    return {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Meridian"}
+
+
+def _payloads(target: _Target, kind: str, messages: list, stream_reply: bool) -> Iterator[dict]:
+    """The request to send, then a plainer one to try if the first is refused."""
+    base = {"model": target.model, "messages": messages, "stream": stream_reply}
+    if target.provider == "openrouter":
+        yield {**base, "max_tokens": 4096 if stream_reply else 6000}
+        return
+    # Gemini counts its thinking against max_tokens, so it needs more room.
+    base["max_tokens"] = 8192 if stream_reply else 16384
+    extra = {"reasoning_effort": "low"}
+    if kind == "decompose":
+        extra["response_format"] = {"type": "json_object"}
+    yield {**base, **extra}
+    yield base
+
+
+def _reason(status: int, body: str) -> str:
+    text = body.lower()
+    # Gemini answers a bad key with 400, not 401.
+    if status in (401, 403) or (status == 400 and ("api key" in text or "auth key" in text)):
+        return KEY_REJECTED
+    if status == 402:
+        return NO_CREDITS
+    if status == 429:
+        return RATE_LIMITED
+    return UNAVAILABLE
+
+
+class _Attempts:
+    """Remembers why calls failed. The first specific reason wins, so a problem
+    with the primary provider is not hidden by one from the fallback."""
+
+    def __init__(self):
+        self.reason = UNAVAILABLE
+        self.status = None
+        self.rejected = set()
+
+    def failed(self, target: _Target, status: int, body: str) -> bool:
+        """Records a refusal. True when the plainer payload is worth a try."""
+        reason = _reason(status, body)
+        logger.warning("%s model %s failed (%s): %s", target.provider, target.model, status, body[:300])
+        if self.reason == UNAVAILABLE:
+            self.reason, self.status = reason, status
+        if reason == KEY_REJECTED:
+            self.rejected.add(target.provider)
+        return status == 400 and reason != KEY_REJECTED
 
 
 def _sse(content: str) -> str:
@@ -45,6 +120,21 @@ def _sse(content: str) -> str:
 
 def _sse_error(message: str) -> str:
     return "data: " + json.dumps({"error": {"message": message}}) + "\n\n"
+
+
+def _event(line: str) -> dict:
+    if not line.startswith("data: ") or line.startswith("data: [DONE]"):
+        return {}
+    try:
+        data = json.loads(line[6:])
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _has_text(event: dict) -> bool:
+    choices = event.get("choices") or [{}]
+    return bool((choices[0].get("delta") or {}).get("content"))
 
 
 async def stream(kind: str, messages: list, mock_input: Optional[dict] = None) -> AsyncIterator[str]:
@@ -57,45 +147,96 @@ async def stream(kind: str, messages: list, mock_input: Optional[dict] = None) -
         yield "data: [DONE]\n\n"
         return
 
-    for model in _models():
-        try:
-            async with httpx.AsyncClient(timeout=120) as client:
-                async with client.stream(
-                    "POST", OPENROUTER_URL, headers=_headers(),
-                    json={"model": model, "messages": messages, "stream": True, "max_tokens": 4096},
-                ) as resp:
-                    if resp.status_code != 200:
-                        body = await resp.aread()
-                        logger.warning("Model %s failed (%s): %s", model, resp.status_code, body[:300])
-                        continue
-                    async for line in resp.aiter_lines():
-                        if line.startswith("data: "):
-                            yield line + "\n\n"
+    attempts = _Attempts()
+    for target in _targets():
+        if target.provider in attempts.rejected:
+            continue
+        for payload in _payloads(target, kind, messages, True):
+            started = False
+            try:
+                async with httpx.AsyncClient(timeout=120) as client:
+                    async with client.stream("POST", target.url, headers=_headers(target.key), json=payload) as resp:
+                        if resp.status_code != 200:
+                            body = (await resp.aread()).decode(errors="replace")
+                            if attempts.failed(target, resp.status_code, body):
+                                continue
+                            break
+                        async for line in resp.aiter_lines():
+                            event = _event(line)
+                            if _has_text(event):
+                                started = True
+                                yield line + "\n\n"
+                            elif event.get("error"):
+                                raise AIError(str(event["error"]))
+            except Exception as err:  # noqa: BLE001
+                logger.error("Streaming error from %s: %s", target.model, err)
+                if started:
+                    # Text is already on screen; another model would append a second answer.
+                    yield _sse_error(INTERRUPTED)
+                    yield "data: [DONE]\n\n"
                     return
-        except Exception as err:  # noqa: BLE001
-            logger.error("Streaming error from %s: %s", model, err)
-    yield _sse_error(UNAVAILABLE)
+                break
+            if started:
+                yield "data: [DONE]\n\n"
+                return
+            logger.warning("%s returned an empty reply", target.model)
+            break
+    yield _sse_error(attempts.reason)
     yield "data: [DONE]\n\n"
 
 
 async def complete(kind: str, messages: list, mock_input: Optional[dict] = None) -> str:
     if config.AI_PROVIDER == "mock":
         return MOCK[kind](mock_input or {})
-    last_status = None
-    for model in _models():
-        try:
-            async with httpx.AsyncClient(timeout=120) as client:
-                resp = await client.post(
-                    OPENROUTER_URL, headers=_headers(),
-                    json={"model": model, "messages": messages, "stream": False, "max_tokens": 6000},
-                )
-            if resp.status_code == 200:
-                return resp.json()["choices"][0]["message"]["content"]
-            last_status = resp.status_code
-            logger.warning("Model %s failed (%s): %s", model, resp.status_code, resp.text[:300])
-        except Exception as err:  # noqa: BLE001
-            logger.error("Completion error from %s: %s", model, err)
-    raise AIError(f"{UNAVAILABLE} (upstream status {last_status})")
+    attempts = _Attempts()
+    for target in _targets():
+        if target.provider in attempts.rejected:
+            continue
+        for payload in _payloads(target, kind, messages, False):
+            try:
+                async with httpx.AsyncClient(timeout=120) as client:
+                    resp = await client.post(target.url, headers=_headers(target.key), json=payload)
+                if resp.status_code != 200:
+                    if attempts.failed(target, resp.status_code, resp.text):
+                        continue
+                    break
+                content = resp.json()["choices"][0]["message"].get("content")
+                if content:
+                    return content
+                logger.warning("%s returned an empty reply", target.model)
+            except Exception as err:  # noqa: BLE001
+                logger.error("Completion error from %s: %s", target.model, err)
+            break
+    status = f" (upstream status {attempts.status})" if attempts.status else ""
+    raise AIError(attempts.reason + status)
+
+
+_probe = {"at": 0.0, "status": ""}
+
+
+async def provider_status() -> str:
+    """Whether the primary provider accepts its key. Costs no tokens."""
+    if config.AI_PROVIDER == "mock":
+        return "ok"
+    now = time.monotonic()
+    if _probe["status"] and now - _probe["at"] < 600:
+        return _probe["status"]
+    if config.AI_PROVIDER == "gemini":
+        url, key = f"{GEMINI_BASE}/models", config.GEMINI_API_KEY
+    else:
+        url, key = "https://openrouter.ai/api/v1/key", config.OPENROUTER_API_KEY
+    try:
+        async with httpx.AsyncClient(timeout=6) as client:
+            resp = await client.get(url, headers=_headers(key))
+        if resp.status_code == 200:
+            status = "ok"
+        else:
+            status = "key_rejected" if _reason(resp.status_code, resp.text) == KEY_REJECTED else "error"
+    except Exception as err:  # noqa: BLE001
+        logger.warning("Provider check failed: %s", err)
+        status = "unreachable"
+    _probe.update(at=now, status=status)
+    return status
 
 
 def parse_units(content: str) -> list:
@@ -596,7 +737,7 @@ def _mock_review(inp: dict) -> str:
         + "\n\n## Security & scope findings\n" + "\n".join(find_lines)
         + f"\n\n## Test coverage check\n{tests_note}\n\n"
         f"## Audit record\nDeterministic Review Gate audit of {source_desc}: **{verdict}**. "
-        "Configure `OPENROUTER_API_KEY` anytime to layer frontier LLM semantic analysis on top of deterministic checks."
+        "Add a Gemini or OpenRouter key on the server to layer model-based semantic analysis on top of these checks."
     )
 
 

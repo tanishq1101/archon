@@ -17,8 +17,23 @@ _STOP = {
 }
 
 
+def _stem(word: str) -> str:
+    """Folds common endings so "isolate tenants" matches "tenant isolation"."""
+    if len(word) > 4 and word.endswith("ies"):
+        word = word[:-3] + "y"
+    elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        word = word[:-1]
+    for suffix in ("ment", "ion", "ing", "ed", "e"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            word = word[: -len(suffix)]
+            if suffix in ("ing", "ed") and word[-1] == word[-2] and word[-1] not in "lsz":
+                word = word[:-1]  # logg -> log
+            break
+    return word
+
+
 def tokenize(text: str) -> List[str]:
-    return [w for w in _WORD.findall((text or "").lower()) if w not in _STOP and len(w) > 1]
+    return [_stem(w) for w in _WORD.findall((text or "").lower()) if w not in _STOP and len(w) > 1]
 
 
 def rank(query: str, docs: list, limit: int = 5) -> List[Tuple[float, dict]]:

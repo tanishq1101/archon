@@ -24,7 +24,7 @@ import structlog
 from slowapi.errors import RateLimitExceeded
 
 # Import config, auth, and database to trigger startup validation and connect client
-from backend import config
+from backend import ai_engine, config
 from backend.auth import fetch_clerk_keys, TEST_AUTH_ENABLED, MOCK_USERS
 from backend.database import db
 
@@ -77,7 +77,7 @@ app.state.limiter = limiter
 
 # ========== CORS CONFIGURATION ==========
 allow_origins = list(config.CORS_ORIGINS)
-if not config.IS_PRODUCTION:
+if not (config.IS_PRODUCTION or config.IS_HOSTED):
     allow_origins += [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
@@ -203,6 +203,7 @@ async def healthz():
             "data": db.backend,
             "db": "ok" if db_ok else "error",
             "ai": config.AI_PROVIDER,
+            "ai_status": await ai_engine.provider_status(),
             "auth": "clerk" if config.CLERK_JWKS_URL else "dev",
             "version": app.version,
         },

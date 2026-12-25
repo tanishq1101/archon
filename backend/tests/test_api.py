@@ -301,3 +301,15 @@ def test_sqlite_table_persists_across_reopen(tmp_path):
 
 
 
+
+
+def test_deleting_a_mission_keeps_its_vault_records(client):
+    """The dialog promises this. Postgres cascades the foreign key, so the
+    records have to be detached before the mission row goes."""
+    m = make_mission(client)
+    doc = client.post("/api/vault", headers=USER_A,
+                      json={"title": "Scoped ADR", "content": "Keep me", "mission_id": m["id"]}).json()
+    assert client.delete(f"/api/missions/{m['id']}", headers=USER_A).status_code == 200
+    kept = {d["id"]: d for d in client.get("/api/vault", headers=USER_A).json()}
+    assert doc["id"] in kept
+    assert kept[doc["id"]]["mission_id"] is None

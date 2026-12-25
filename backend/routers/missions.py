@@ -298,6 +298,8 @@ async def delete_mission(mission_id: str, current_user=Depends(get_current_user)
     uid = current_user["id"]
     mission = await get_owned(mission_id, uid)
     await db.units.delete({"user_id": uid, "project_id": mission_id})
+    # Detach vault records first: the foreign key would otherwise delete them.
+    await db.vault.update({"user_id": uid, "project_id": mission_id}, {"project_id": None})
     await db.missions.delete({"id": mission_id, "user_id": uid})
     await log_event(uid, "mission.deleted", mission.get("title", ""))
     return {"deleted": True}

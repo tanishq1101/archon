@@ -376,6 +376,105 @@ class SupabaseTable:
         return res.count or 0
 
 
+class SupabaseDocTable:
+    """A table of JSON documents (`id`, `payload`, `created_at`), created by
+    migrations/003_community.sql. Until that migration runs it keeps the data
+    in process memory and says so in the log.
+
+    Filtering happens here, not in SQL: these tables hold a few hundred rows.
+    """
+
+    def __init__(self, client, name: str):
+        self.client = client
+        self.name = name
+        self._fallback: Optional[MemoryTable] = None
+
+    async def _run(self, remote, local):
+        if self._fallback is None:
+            try:
+                return await asyncio.to_thread(remote)
+            except Exception as err:  # noqa: BLE001 - re-raised when unrelated
+                if not any(code in str(err) for code in ("PGRST205", "42P01")):
+                    raise
+                logger.warning(
+                    "Table %s does not exist; run backend/migrations/003_community.sql. "
+                    "Until then it is lost whenever the server restarts.", self.name,
+                )
+                self._fallback = MemoryTable(self.name)
+        return await local(self._fallback)
+
+    def _load(self, query: Query) -> List[dict]:
+        builder = self.client.table(self.name).select("payload")
+        if "id" in query:
+            builder = builder.eq("id", query["id"])
+        docs = [row["payload"] for row in builder.limit(1000).execute().data or []]
+        return [d for d in docs if MemoryTable._match(d, query)]
+
+    @staticmethod
+    def _row(doc: dict) -> dict:
+        row = {"id": str(doc["id"]), "payload": doc}
+        if doc.get("created_at"):
+            row["created_at"] = doc["created_at"]
+        return row
+
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+        def remote():
+            docs = self._load(query)
+            if order:
+                col, desc = order
+                docs.sort(key=lambda d: (d.get(col) is None, d.get(col)), reverse=desc)
+            return docs[offset: offset + limit]
+
+        return await self._run(remote, lambda t: t.find(query, order, limit, offset))
+
+    async def find_one(self, query: Query) -> Optional[dict]:
+        rows = await self.find(query, limit=1)
+        return rows[0] if rows else None
+
+    async def insert(self, doc: dict) -> dict:
+        def remote():
+            self.client.table(self.name).upsert([self._row(doc)]).execute()
+            return doc
+
+        return await self._run(remote, lambda t: t.insert(doc))
+
+    async def insert_many(self, docs: List[dict]) -> List[dict]:
+        """Seeding only. Two instances can seed at once, and a second seed
+        must not reset likes or comments, so existing ids are left alone."""
+        def remote():
+            if docs:
+                self.client.table(self.name).upsert(
+                    [self._row(d) for d in docs], ignore_duplicates=True).execute()
+            return docs
+
+        return await self._run(remote, lambda t: t.insert_many(docs))
+
+    async def update(self, query: Query, patch: dict) -> Optional[dict]:
+        def remote():
+            updated = None
+            for doc in self._load(query):
+                updated = {**doc, **patch}
+                self.client.table(self.name).update({"payload": updated}).eq("id", str(doc["id"])).execute()
+            return updated
+
+        return await self._run(remote, lambda t: t.update(query, patch))
+
+    async def delete(self, query: Query) -> int:
+        def remote():
+            docs = self._load(query)
+            for doc in docs:
+                self.client.table(self.name).delete().eq("id", str(doc["id"])).execute()
+            return len(docs)
+
+        return await self._run(remote, lambda t: t.delete(query))
+
+    async def count(self, query: Query) -> int:
+        def remote():
+            return len(self._load(query))
+
+        return await self._run(remote, lambda t: t.count(query))
+
+
 class Database:
     def __init__(self):
         self.backend = config.DATA_BACKEND
@@ -387,9 +486,9 @@ class Database:
             self.units = SupabaseTable(client, "ghostboard_tasks", has_meta=True)
             self.vault = SupabaseTable(client, "ghostboard_memory_docs")
             self.events = SupabaseTable(client, "ghostboard_ai_queries")
-            self.community_posts = MemoryTable("community_posts")
-            self.community_blueprints = MemoryTable("community_blueprints")
-            self.community_guilds = MemoryTable("community_guilds")
+            self.community_posts = SupabaseDocTable(client, "meridian_community_posts")
+            self.community_blueprints = SupabaseDocTable(client, "meridian_community_blueprints")
+            self.community_guilds = SupabaseDocTable(client, "meridian_community_guilds")
         elif config.DATA_BACKEND == "sqlite":
             try:
                 lock = threading.Lock()

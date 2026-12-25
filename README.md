@@ -44,7 +44,7 @@ unit drawer. Units also record `started_at` and `completed_at`, so the drawer sh
   `@react-three/fiber` / `drei` for the 3D hero, Radix dialogs, Clerk (`@clerk/react`). Type is
   Newsreader (display), Plus Jakarta Sans (UI) and JetBrains Mono, loaded from Google Fonts in `index.html`.
 - **Backend:** FastAPI, SQLite (zero-config local persistence) or Supabase (Postgres with RLS), Clerk JWT
-  verification (RS256 via JWKS), OpenRouter for model calls with fallback models, slowapi rate limiting,
+  verification (RS256 via JWKS), Google Gemini or OpenRouter for model calls with fallback models, slowapi rate limiting,
   structlog.
 
 The 3D scene (an isometric model of a work graph executing, with a review gate at the end) is lazy
@@ -57,9 +57,9 @@ live work and the critical path. Units are drawn as strips with a status bar on 
 
 ## Run it locally in two minutes (no accounts needed)
 
-With no Supabase, Clerk or OpenRouter credentials, the backend persists everything locally in SQLite
+With no Supabase, Clerk or model credentials, the backend persists everything locally in SQLite
 (`backend/.data/meridian.db`) and runs a domain-aware deterministic engine, while the frontend opens
-a local workspace session. This only works outside production.
+a local workspace session. The demo token is refused as soon as Clerk or Supabase is configured.
 
 ```bash
 # Backend (from the repo root)
@@ -84,15 +84,17 @@ Or run both with `./scripts/start.sh`.
 
 | Variable | Purpose |
 | --- | --- |
-| `ENVIRONMENT` | `production` disables demo tokens and requires every credential below. |
+| `ENVIRONMENT` | `production` requires Supabase, Clerk and a model key, and disables demo tokens. |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Postgres storage. Service-role key stays server-side. |
 | `CLERK_JWKS_URL` | Verifies Clerk session tokens. |
-| `OPENROUTER_API_KEY` | Model access. |
-| `AI_MODEL` | Primary model, default `google/gemini-2.5-flash`. |
+| `GEMINI_API_KEY` | Google Gemini access, used first when set. `GOOGLE_API_KEY` also works. |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS` | Default `gemini-flash-latest`, then pinned Flash models. |
+| `OPENROUTER_API_KEY` | OpenRouter access, used if there is no Gemini key or Gemini fails. |
+| `AI_MODEL` | OpenRouter primary model, default `google/gemini-2.5-flash`. |
 | `AI_FALLBACK_MODELS` | Comma-separated models tried in order when the primary fails. |
 | `DATA_BACKEND` | `supabase`, `sqlite`, or `memory`. Defaults to `sqlite` locally when Supabase is not configured. |
 | `SQLITE_PATH` | Optional path to local SQLite file (default `backend/.data/meridian.db`). |
-| `AI_PROVIDER` | `openrouter` or `mock`. Defaults to `mock` when no OpenRouter key is set (dev only). |
+| `AI_PROVIDER` | Set to `mock` to force the local engine (dev only). Otherwise picked from the keys. |
 | `CORS_ORIGINS` | Comma-separated extra origins. Localhost dev ports are allowed outside production. |
 
 ### Frontend (`frontend/.env`, see `frontend/.env.example`)
@@ -106,11 +108,12 @@ The legacy `REACT_APP_*` names are still read, so an existing deployment keeps w
 
 ### Database (Production Supabase)
 
-Run both migrations in the Supabase SQL editor, in order:
+Run the three migrations in the Supabase SQL editor, in order:
 
 1. `backend/migrations/001_enable_rls.sql` locks the tables to the service-role key.
 2. `backend/migrations/002_archon_agents.sql` adds the `meta` jsonb column that stores unit keys,
    dependencies, files, acceptance checks, verify commands, agent routing and review verdicts.
+3. `backend/migrations/003_community.sql` creates the tables for community posts, blueprints and groups.
 
 Meridian preserves the existing Supabase table names so live data survives upgrades cleanly:
 
@@ -120,6 +123,7 @@ Meridian preserves the existing Supabase table names so live data survives upgra
 | `ghostboard_tasks` | Work units (`sprint` is the wave, `priority` the risk, `story_points` the complexity) |
 | `ghostboard_memory_docs` | Context vault documents |
 | `ghostboard_ai_queries` | Activity log |
+| `meridian_community_*` | Community posts, blueprints and groups, one JSON document per row |
 
 ---
 
@@ -171,7 +175,7 @@ backend/
   graph.py             cycle breaking, waves, critical path, collision detection
   policy.py            autonomy rules applied to review verdicts
   retrieval.py         BM25-style ranking for the vault
-  ai_engine.py         OpenRouter streaming with fallback, plus domain-aware local engine
+  ai_engine.py         Gemini and OpenRouter streaming with fallback, plus domain-aware local engine
   prompts.py           spec, decompose, review, ask and AGENTS.md prompts
   routers/             missions, units, vault, ai, stats, community
   migrations/          SQL to run in Supabase

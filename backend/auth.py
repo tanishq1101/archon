@@ -7,9 +7,16 @@ from backend import config
 
 logger = logging.getLogger(__name__)
 
-# Test-only auth shortcut. ONLY honored outside production so it can never be
-# used to bypass Clerk against real user data. See server.py for the matching guard.
-TEST_AUTH_ENABLED = not config.IS_PRODUCTION
+# Test-only auth shortcut for the local demo and the test suite. The token is
+# public (it ships in this repository), so it is honored only when nothing real
+# sits behind it. This must not depend on ENVIRONMENT alone: a deploy that
+# forgets to set it would otherwise accept the token against live data.
+TEST_AUTH_ENABLED = not (
+    config.IS_PRODUCTION
+    or config.CLERK_JWKS_URL
+    or config.DATA_BACKEND == "supabase"
+    or (config.IS_HOSTED and config.AI_PROVIDER != "mock")
+)
 
 MOCK_USERS = {
     "mock_test_token": {

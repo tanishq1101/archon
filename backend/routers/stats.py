@@ -3,7 +3,7 @@ import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
 
-from backend import config, graph
+from backend import ai_engine, config, graph
 from backend.activity import log_event, now_iso
 from backend.auth import get_current_user
 from backend.database import db
@@ -93,7 +93,7 @@ async def command_center(current_user=Depends(get_current_user)):
         "runtime": {
             "data": db.backend,
             "ai": config.AI_PROVIDER,
-            "model": config.DEFAULT_MODEL if config.AI_PROVIDER == "openrouter" else "local-deterministic",
+            "model": ai_engine.primary_model(),
             "auth": "clerk" if config.CLERK_JWKS_URL else "demo",
         },
         "activity": [

@@ -14,18 +14,18 @@
 --
 -- Run once against the project (Supabase SQL editor or `supabase db push`).
 
-ALTER TABLE public.ghostboard_projects     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_tasks        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_memory_docs  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_ai_queries   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_users        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_projects     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_tasks        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_memory_docs  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_ai_queries   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_users        ENABLE ROW LEVEL SECURITY;
 
 -- Force RLS even for table owners, so only the service-role bypass remains.
-ALTER TABLE public.ghostboard_projects     FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_tasks        FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_memory_docs  FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_ai_queries   FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.ghostboard_users        FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_projects     FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_tasks        FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_memory_docs  FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_ai_queries   FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.ghostboard_users        FORCE ROW LEVEL SECURITY;
 
 -- No CREATE POLICY statements: with RLS enabled and zero permissive policies,
 -- the anon and authenticated roles are denied all access by default. The
