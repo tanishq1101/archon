@@ -43,34 +43,14 @@
 }
 
 @layer components {
-  /* Architectural Dot-Grid Drafting Paper Surface */
-  .grid-paper {
-    background-image: radial-gradient(rgba(13, 25, 21, 0.085) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-  .grid-paper-dark {
-    background-image: radial-gradient(rgba(204, 169, 106, 0.16) 1px, transparent 1px);
-    background-size: 22px 22px;
-  }
-
-  /* Institutional Surfaces */
   .sheet {
-    @apply rounded-2xl border border-line bg-paper-50 shadow-card transition-all duration-300;
-  }
-  .sheet-interactive {
-    @apply sheet hover:-translate-y-[1px] hover:border-line-strong hover:shadow-card-hover;
-  }
-  .sheet-head {
-    @apply flex items-center justify-between gap-3 border-b border-line px-5 py-3.5;
-  }
-  .label {
-    @apply font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-3;
+    @apply rounded-xl border border-line bg-paper-50;
   }
   .num {
     font-variant-numeric: tabular-nums;
   }
 
-  /* Editorial Typography */
+  /* Type */
   .display {
     @apply font-serif font-normal tracking-[-0.025em] leading-[1.02];
   }
@@ -78,15 +58,12 @@
     @apply font-serif font-normal tracking-[-0.02em] leading-[1.08];
   }
 
-  /* Refined Buttons */
+  /* Buttons */
   .btn {
-    @apply inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[13.5px] font-medium transition-all duration-200 disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[14.5px] font-medium transition-all duration-200 disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-primary {
     @apply btn bg-forest text-paper-50 shadow-sm hover:bg-forest-soft active:scale-[0.985];
-  }
-  .btn-signal {
-    @apply btn bg-sig text-white shadow-sm hover:bg-sig-deep active:scale-[0.985];
   }
   .btn-ghost {
     @apply btn border border-line-strong bg-paper-50/90 text-ink hover:border-ink/40 hover:bg-paper-100 active:scale-[0.985];
@@ -94,16 +71,13 @@
   .btn-quiet {
     @apply btn px-3.5 text-ink-2 hover:bg-paper-200/70 hover:text-ink;
   }
-  .btn-danger {
-    @apply btn border border-stop/30 text-stop hover:bg-stop-tint;
-  }
   .btn-sm {
-    @apply h-8 px-3.5 text-[12.5px];
+    @apply h-9 px-4 text-[14px];
   }
 
-  /* Inputs & Form Controls */
+  /* Form controls */
   .field {
-    @apply w-full rounded-xl border border-line-strong bg-paper-50 px-3.5 py-2.5 text-sm text-ink transition-all placeholder:text-ink-4 focus:border-ink/60 focus:outline-none focus:ring-4 focus:ring-sig/15;
+    @apply w-full rounded-xl border border-line-strong bg-paper-50 px-3.5 py-2.5 text-[15px] text-ink transition-all placeholder:text-ink-4 focus:border-ink/60 focus:outline-none focus:ring-4 focus:ring-sig/15;
   }
   select.field {
     @apply cursor-pointer appearance-none bg-no-repeat pr-9;
@@ -111,20 +85,10 @@
     background-position: right 12px center;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-paper-100/70 px-2.5 py-0.5 font-mono text-[11px] text-ink-2;
-  }
-  /* Card grids become a single swipeable row on phones. */
-  .rail-mobile {
-    @apply -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-3 sm:mx-0 sm:grid sm:overflow-visible sm:px-0 sm:pb-0;
-  }
-  .rail-mobile > * {
-    @apply w-[80%] shrink-0 snap-start sm:w-auto;
-  }
-  .kbd {
-    @apply rounded-md border border-line-strong bg-paper-100 px-1.5 py-0.5 font-mono text-[10px] leading-4 text-ink-3;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-paper-100/70 px-2.5 py-0.5 text-[12.5px] text-ink-2;
   }
 
-  /* Warm Champagne-Alabaster Shimmering Skeleton */
+  /* Loading placeholder */
   .skeleton {
     @apply relative overflow-hidden rounded-2xl border border-line/60;
     background: linear-gradient(
@@ -138,48 +102,18 @@
     background-size: 220% 100%;
     animation: shimmer 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
-  .skeleton-dark {
-    @apply relative overflow-hidden rounded-2xl border border-white/10;
-    background: linear-gradient(
-      105deg,
-      #10201a 0%,
-      #10201a 38%,
-      #1c362c 50%,
-      #10201a 62%,
-      #10201a 100%
-    );
-    background-size: 220% 100%;
-    animation: shimmer 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  }
 
-  /* Subtle Editorial Image Hover Frame */
-  .media-frame {
-    @apply relative overflow-hidden rounded-2xl bg-forest-deep;
-  }
-  .media-frame img,
-  .media-frame video {
-    @apply h-full w-full object-cover transition-transform duration-700 ease-out;
-  }
-  .media-frame:hover img {
-    @apply scale-[1.04];
-  }
 }
 
 /* Editorial Markdown rendered from model output */
 .prose-meridian {
   @apply text-[15px] leading-7 text-ink-2;
-  counter-reset: section;
 }
 .prose-meridian h1 {
   @apply mb-3 mt-1 font-serif text-3xl font-normal tracking-tight text-ink;
 }
 .prose-meridian h2 {
-  @apply mb-3 mt-9 flex items-baseline gap-3 border-b border-line-strong pb-2 font-mono text-[11.5px] font-medium uppercase tracking-[0.14em] text-ink;
-  counter-increment: section;
-}
-.prose-meridian h2::before {
-  content: counter(section, decimal-leading-zero);
-  @apply text-sig;
+  @apply mb-2 mt-9 font-serif text-[25px] font-normal leading-tight tracking-tight text-ink;
 }
 .prose-meridian h3 {
   @apply mb-2 mt-6 font-serif text-xl font-medium text-ink;
@@ -232,7 +166,7 @@
   @apply my-4 w-full text-left text-sm;
 }
 .prose-meridian th {
-  @apply border-b border-line-strong py-2.5 pr-4 font-mono text-[11px] font-medium uppercase tracking-wider text-ink;
+  @apply border-b border-line-strong py-2.5 pr-4 text-[13px] font-semibold text-ink;
 }
 .prose-meridian td {
   @apply border-b border-line py-2.5 pr-4;

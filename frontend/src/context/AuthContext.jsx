@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { useAuth as useClerkAuth, useUser, useClerk } from "@clerk/react";
 import { setTokenGetter } from "@/lib/api";
+import { clearCache } from "@/lib/cache";
 import { DEMO_MODE, DEMO_TOKEN } from "@/lib/env";
 
 const AuthContext = createContext(null);
@@ -9,6 +10,14 @@ function ClerkAuthBridge({ children }) {
   const { isLoaded, getToken } = useClerkAuth();
   const { user: clerkUser } = useUser();
   const clerk = useClerk();
+  const userId = clerkUser?.id || null;
+  const lastUserId = useRef(userId);
+
+  // Runs before any page reads the cache: one account never sees another's data.
+  if (lastUserId.current !== userId) {
+    lastUserId.current = userId;
+    clearCache();
+  }
 
   useEffect(() => {
     // Tokens are minted per request and kept in memory only.
@@ -22,7 +31,7 @@ function ClerkAuthBridge({ children }) {
       user: clerkUser
         ? {
             id: clerkUser.id,
-            name: clerkUser.fullName || clerkUser.username || "Operator",
+            name: clerkUser.fullName || clerkUser.username || "You",
             email: clerkUser.primaryEmailAddress?.emailAddress || "",
             avatar: clerkUser.imageUrl,
           }
@@ -42,7 +51,7 @@ function DemoAuthProvider({ children }) {
     () => ({
       loading: false,
       demo: true,
-      user: { id: "demo", name: "Demo Operator", email: "local workspace", avatar: null },
+      user: { id: "demo", name: "Demo user", email: "Local workspace", avatar: null },
       signOut: () => window.location.assign("/"),
     }),
     [],

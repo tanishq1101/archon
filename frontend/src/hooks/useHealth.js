@@ -52,10 +52,3 @@ export function useHealth() {
 
   return state;
 }
-
-export const HEALTH_LABEL = {
-  checking: { text: "Connecting", dot: "bg-ink-4 animate-pulse" },
-  online: { text: "Engine Ready", dot: "bg-go-light" },
-  degraded: { text: "Degraded", dot: "bg-caution animate-pulse" },
-  offline: { text: "API Offline", dot: "bg-stop animate-pulse" },
-};

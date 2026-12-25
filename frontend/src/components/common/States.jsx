@@ -1,31 +1,28 @@
-import { Spinner as MeridianSpinner } from "@/components/common/Loaders";
 import { cn } from "@/lib/utils";
 
-export function Spinner({ className = "h-4 w-4" }) {
-  return <MeridianSpinner className={className} />;
+export { Spinner } from "@/components/common/Loaders";
+
+export function EmptyState({ title, body, action, className }) {
+  return (
+    <div className={cn("rounded-xl border border-dashed border-line-strong px-7 py-12 sm:px-10", className)}>
+      <h3 className="title text-[27px] text-ink">{title}</h3>
+      {body && <p className="mt-2.5 max-w-lg text-[15px] leading-7 text-ink-2">{body}</p>}
+      {action && <div className="mt-6 flex flex-wrap gap-3">{action}</div>}
+    </div>
+  );
 }
 
-export function EmptyState({ icon: Icon, title, body, action, className, image }) {
+/** A page or panel that could not load, with a way to try again. */
+export function LoadError({ message, onRetry }) {
   return (
-    <div className={cn("sheet relative overflow-hidden", className)}>
-      {image && (
-        <div className="h-44 w-full overflow-hidden border-b border-line bg-forest-deep">
-          <img src={image} alt="" className="h-full w-full object-cover" />
-        </div>
+    <div className="rounded-xl border border-stop/25 bg-stop-tint px-6 py-6" role="alert">
+      <h3 className="text-[16px] font-semibold text-ink">Couldn&apos;t load this</h3>
+      <p className="mt-1 text-[14.5px] leading-6 text-ink-2">{message}</p>
+      {onRetry && (
+        <button type="button" className="btn-ghost btn-sm mt-4" onClick={onRetry}>
+          Try again
+        </button>
       )}
-      <div className="flex flex-col items-start px-7 py-10 sm:px-10">
-        <div className="mb-5 flex items-center gap-3">
-          {Icon && (
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-forest text-sig-light shadow-sm">
-              <Icon className="h-5 w-5" />
-            </span>
-          )}
-          <span className="label">Workspace Ready</span>
-        </div>
-        <h3 className="title text-3xl text-ink">{title}</h3>
-        <p className="mt-3 max-w-md text-[15px] leading-7 text-ink-3">{body}</p>
-        {action && <div className="mt-7">{action}</div>}
-      </div>
     </div>
   );
 }
@@ -33,26 +30,20 @@ export function EmptyState({ icon: Icon, title, body, action, className, image }
 export function ErrorNote({ children }) {
   if (!children) return null;
   return (
-    <div className="mb-4 flex items-start gap-3 rounded-xl border border-stop/25 bg-stop-tint px-4 py-3 text-sm text-stop">
-      <span className="mt-0.5 rounded-full bg-stop px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-white">Error</span>
-      <span className="text-ink">{children}</span>
+    <div className="mb-4 rounded-lg border border-stop/25 bg-stop-tint px-4 py-3 text-[14.5px] leading-6 text-ink" role="alert">
+      {children}
     </div>
   );
 }
 
-export function PageHeader({ title, description, actions, media }) {
+export function PageHeader({ title, description, actions }) {
   return (
-    <div className="mb-8 border-b border-line pb-6">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="title text-[36px] text-ink sm:text-[46px]">{title}</h1>
-          {description && <p className="mt-3 max-w-2xl text-[15px] leading-7 text-ink-3">{description}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {media}
-          {actions}
-        </div>
+    <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="min-w-0">
+        <h1 className="title text-[34px] text-ink sm:text-[42px]">{title}</h1>
+        {description && <p className="mt-2 max-w-2xl text-[15.5px] leading-7 text-ink-2">{description}</p>}
       </div>
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-3">{actions}</div>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
-export const NODE_W = 204;
-export const NODE_H = 90;
-const COL_GAP = 56;
+export const NODE_W = 232;
+export const NODE_H = 96;
+const COL_GAP = 64;
 const ROW_GAP = 18;
 const PAD = 24;
 

@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
 import MarketingNav from "@/components/layout/MarketingNav";
 import Footer from "@/components/layout/Footer";
 
@@ -7,18 +6,15 @@ export default function NotFound() {
   return (
     <div className="min-h-screen bg-paper">
       <MarketingNav />
-      <main className="mx-auto flex min-h-[75vh] max-w-3xl flex-col items-center justify-center px-5 pt-24 text-center">
-        <span className="label text-sig-deep">404 · Uncharted Route</span>
-        <h1 className="title mt-4 text-[48px] text-ink md:text-[64px]">This folio does not exist.</h1>
-        <p className="mt-4 max-w-md text-[15px] leading-7 text-ink-3">
-          The page or mission you requested may have been archived or moved inside the workspace.
-        </p>
-        <div className="mt-8 flex gap-3">
-          <Link to="/" className="btn-primary">
-            <ArrowLeft className="h-4 w-4" /> Return Home
+      <main className="mx-auto flex min-h-[75vh] max-w-3xl flex-col justify-center px-6 pt-24">
+        <h1 className="display text-[48px] text-ink md:text-[64px]">This page doesn&apos;t exist</h1>
+        <p className="mt-4 text-[16px] leading-7 text-ink-2">The link may be old, or the address has a typo.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link to="/app" className="btn-primary">
+            Open the workspace
           </Link>
-          <Link to="/app" className="btn-ghost">
-            Open Console
+          <Link to="/" className="btn-ghost">
+            Go to the home page
           </Link>
         </div>
       </main>

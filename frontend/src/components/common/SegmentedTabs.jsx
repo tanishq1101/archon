@@ -30,7 +30,7 @@ export default function SegmentedTabs({ items, value, onChange, className, ariaL
             aria-selected={on}
             onClick={() => onChange(id)}
             className={cn(
-              "relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] sm:gap-2 sm:px-4 sm:text-[13px] font-medium transition-colors md:flex-none",
+              "relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-[14px] sm:gap-2 sm:px-5 font-medium transition-colors md:flex-none",
               on ? "text-paper-50" : "text-ink-3 hover:text-ink",
             )}
           >
@@ -44,7 +44,7 @@ export default function SegmentedTabs({ items, value, onChange, className, ariaL
             {Icon && <Icon className={cn("relative h-3.5 w-3.5", on && "text-sig-light")} />}
             <span className="relative">{label}</span>
             {count != null && count > 0 && (
-              <span className={cn("relative font-mono text-[10.5px]", on ? "text-sig-light" : "text-ink-4")}>{count}</span>
+              <span className={cn("relative num text-[13px]", on ? "text-sig-light" : "text-ink-4")}>{count}</span>
             )}
           </button>
         );

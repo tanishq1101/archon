@@ -3,9 +3,9 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
-import { MeridianLoader } from "@/components/common/Loaders";
-import Landing from "@/pages/Landing";
+import { PageLoader } from "@/components/common/Loaders";
 
+const Landing = lazy(() => import("@/pages/Landing"));
 const AuthPage = lazy(() => import("@/pages/AuthPage"));
 const Legal = lazy(() => import("@/pages/Legal"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -50,8 +50,8 @@ function ScrollManager() {
 function Protected({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <MeridianLoader label="Verifying operator session" />;
-  if (!user) return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />;
+  if (loading) return <PageLoader />;
+  if (!user) return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   return children;
 }
 
@@ -59,7 +59,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ScrollManager />
-      <Suspense fallback={<MeridianLoader />}>
+      <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/sign-in/*" element={<AuthPage mode="sign-in" />} />
@@ -100,7 +100,7 @@ export default function App() {
         theme="light"
         position="bottom-right"
         toastOptions={{
-          className: "!rounded-2xl !border !border-line !bg-paper-50 !text-ink !shadow-card !font-sans",
+          className: "!rounded-xl !border !border-line !bg-paper-50 !text-ink !shadow-card !font-sans",
           classNames: {
             description: "!text-ink-3",
             success: "!border-l-4 !border-l-go",

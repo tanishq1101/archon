@@ -1,22 +1,9 @@
 import { Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  BookOpenCheck,
-  CheckCircle2,
-  Copy,
-  Download,
-  FileCheck2,
-  Lock,
-  Printer,
-  Scale,
-  ShieldCheck,
-} from "lucide-react";
-import { toast } from "sonner";
+import { Copy, Download, Printer } from "lucide-react";
 import MarketingNav from "@/components/layout/MarketingNav";
 import Footer from "@/components/layout/Footer";
+import { copyText } from "@/lib/clipboard";
 import { download } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 const PRIVACY_SECTIONS = [
   {
@@ -271,213 +258,74 @@ export default function Legal({ kind }) {
   const isPrivacy = kind === "privacy";
   const sections = isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS;
   const docTitle = isPrivacy ? "Privacy Policy" : "Terms & Conditions";
-  const docCode = isPrivacy ? "DOC-GOV-PRIV-05" : "DOC-GOV-TERM-05";
   const effectiveDate = "December 25, 2026";
-
-  const handleCopy = () => {
-    const md = sectionsToMarkdown(docTitle, effectiveDate, sections);
-    navigator.clipboard.writeText(md).then(() => toast.success(`${docTitle} copied as Markdown`));
-  };
-
-  const handleDownload = () => {
-    const md = sectionsToMarkdown(docTitle, effectiveDate, sections);
-    download(isPrivacy ? "meridian-privacy-policy.md" : "meridian-terms-and-conditions.md", md);
-    toast.success(`Downloaded ${docTitle}`);
-  };
+  const markdown = () => sectionsToMarkdown(docTitle, effectiveDate, sections);
 
   return (
     <div className="min-h-screen bg-paper">
       <MarketingNav />
-
-      <main className="mx-auto max-w-[1280px] px-5 pb-24 pt-28 md:px-10 md:pt-32">
-        {/* Top Breadcrumb & Document Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-3 transition-colors hover:text-ink"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Return to Meridian
+      <main className="mx-auto max-w-[1120px] px-6 pb-24 pt-32 md:pt-40">
+        <h1 className="display text-[44px] text-ink sm:text-[60px]">{docTitle}</h1>
+        <p className="mt-4 text-[15.5px] leading-7 text-ink-2">
+          In effect from {effectiveDate}. See also the{" "}
+          <Link to={isPrivacy ? "/terms" : "/privacy"} className="text-ink underline underline-offset-4">
+            {isPrivacy ? "terms and conditions" : "privacy policy"}
           </Link>
-
-          <div className="inline-flex rounded-full border border-line-strong bg-paper-50 p-1 shadow-sm" role="tablist">
-            <Link
-              to="/privacy"
-              role="tab"
-              aria-selected={isPrivacy}
-              className={cn(
-                "flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium transition-all",
-                isPrivacy ? "bg-forest text-paper-50 shadow-sm" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              <Lock className={cn("h-3.5 w-3.5", isPrivacy && "text-sig-light")} />
-              Privacy Policy
-            </Link>
-            <Link
-              to="/terms"
-              role="tab"
-              aria-selected={!isPrivacy}
-              className={cn(
-                "flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium transition-all",
-                !isPrivacy ? "bg-forest text-paper-50 shadow-sm" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              <Scale className={cn("h-3.5 w-3.5", !isPrivacy && "text-sig-light")} />
-              Terms &amp; Conditions
-            </Link>
-          </div>
+          .
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2.5 print:hidden">
+          <button type="button" onClick={() => copyText(markdown(), `${docTitle} copied`)} className="btn-ghost btn-sm">
+            <Copy className="h-4 w-4" /> Copy
+          </button>
+          <button
+            type="button"
+            onClick={() => download(isPrivacy ? "meridian-privacy-policy.md" : "meridian-terms-and-conditions.md", markdown())}
+            className="btn-ghost btn-sm"
+          >
+            <Download className="h-4 w-4" /> Download
+          </button>
+          <button type="button" onClick={() => window.print()} className="btn-ghost btn-sm">
+            <Printer className="h-4 w-4" /> Print
+          </button>
         </div>
 
-        {/* Hero Header */}
-        <div className="mt-8 grid grid-cols-1 gap-6 border-b border-line pb-8 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
-            <div className="mb-3 flex items-center gap-2.5">
-              <span className="h-px w-7 bg-sig" />
-              <span className="label text-sig-deep">Institutional Governance · {docCode}</span>
-            </div>
-            <h1 className="display text-[40px] text-ink sm:text-[54px]">{docTitle}</h1>
-            <p className="mt-3 max-w-2xl text-[15.5px] leading-7 text-ink-2">
-              {isPrivacy
-                ? "Clear, verifiable commitments governing how Meridian handles workspace missions, Context Vault records, code diffs, and Bring-Your-Own-Key model routing."
-                : "Transparent operational terms covering 100% customer code ownership, multi-agent autonomy governance, Review Gate verification, and Community Blueprint sharing."}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-wider text-ink-3">
-              <span>Effective: {effectiveDate}</span>
-              <span>·</span>
-              <span>Edition V · Production &amp; Local Mode</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={handleCopy} className="btn-ghost btn-sm">
-              <Copy className="h-3.5 w-3.5" /> Copy .md
-            </button>
-            <button type="button" onClick={handleDownload} className="btn-ghost btn-sm">
-              <Download className="h-3.5 w-3.5" /> Download
-            </button>
-            <button type="button" onClick={() => window.print()} className="btn-ghost btn-sm">
-              <Printer className="h-3.5 w-3.5" /> Print
-            </button>
-          </div>
-        </div>
-
-        {/* 3 Core Commitments Summary Strip */}
-        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {[
-            [
-              ShieldCheck,
-              "No Training by Meridian",
-              "Meridian does not train models on your work. The model provider's terms govern what it does with prompts.",
-            ],
-            [
-              FileCheck2,
-              "100% Code & Spec Ownership",
-              "Every charter, work graph, AGENTS.md file, and diff you author remains strictly your intellectual property.",
-            ],
-            [
-              BookOpenCheck,
-              "Instant Export & Hard Delete",
-              "Export all missions and vault records as portable Markdown or permanently delete them in one click.",
-            ],
-          ].map(([Icon, title, desc]) => (
-            <div key={title} className="sheet flex items-start gap-3.5 p-5">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-forest text-sig-light">
-                <Icon className="h-4 w-4" />
-              </span>
-              <div>
-                <div className="text-[14px] font-semibold text-ink">{title}</div>
-                <p className="mt-1 text-[13px] leading-5 text-ink-3">{desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Two-Column Structured Legal Body: Sticky TOC + Numbered Clauses */}
-        <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
-          <aside className="sheet overflow-hidden lg:sticky lg:top-24">
-            <div className="sheet-head bg-paper-100/70">
-              <span className="label text-ink">Contents · {sections.length} Clauses</span>
-            </div>
-            <nav aria-label={`${docTitle} sections`} className="max-h-[70vh] overflow-y-auto p-2">
-              <ul className="space-y-0.5">
-                {sections.map((s) => (
-                  <li key={s.id}>
-                    <a
-                      href={`#${s.id}`}
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-ink-2 transition-colors hover:bg-paper-100 hover:text-ink"
-                    >
-                      <span className="font-mono text-[10.5px] font-semibold text-sig-deep">{s.num}</span>
-                      <span className="truncate">{s.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <div className="border-t border-line bg-paper-100/50 p-4">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-ink-3">Companion Document</div>
-              <Link
-                to={isPrivacy ? "/terms" : "/privacy"}
-                className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-sig-deep hover:underline"
-              >
-                Read {isPrivacy ? "Terms & Conditions" : "Privacy Policy"} <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </aside>
-
-          <div className="sheet divide-y divide-line overflow-hidden">
-            {sections.map((s) => (
-              <section key={s.id} id={s.id} className="scroll-mt-24 p-6 sm:p-9">
-                <div className="mb-2 flex items-center gap-2.5">
-                  <span className="rounded-md bg-forest px-2 py-0.5 font-mono text-[10.5px] font-semibold text-sig-light">
-                    Clause {s.num}
-                  </span>
-                  <span className="font-mono text-[10.5px] uppercase tracking-wider text-ink-4">#{s.id}</span>
-                </div>
-                <h2 className="title text-[26px] text-ink sm:text-[30px]">{s.title}</h2>
-                <div className="mt-4 space-y-3.5 text-[15px] leading-7 text-ink-2">
+        <div className="mt-14 grid grid-cols-1 gap-12 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start">
+          <nav aria-label={`${docTitle} sections`} className="hidden lg:sticky lg:top-28 lg:block print:hidden">
+            <ol className="space-y-2.5 text-[14px] leading-5 text-ink-3">
+              {sections.map((s, i) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} className="hover:text-ink">
+                    {i + 1}. {s.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <div className="max-w-[70ch] space-y-14">
+            {sections.map((s, i) => (
+              <section key={s.id} id={s.id} className="scroll-mt-28">
+                <h2 className="title text-[27px] leading-snug text-ink">
+                  {i + 1}. {s.title}
+                </h2>
+                <div className="mt-4 space-y-4 text-[15.5px] leading-7 text-ink-2">
                   {s.paragraphs.map((p, idx) => (
                     <p key={idx}>{p}</p>
                   ))}
+                  {s.bullets && (
+                    <ul className="list-disc space-y-2.5 pl-5">
+                      {s.bullets.map((b, idx) => (
+                        <li key={idx} className="[overflow-wrap:anywhere]">
+                          {withCode(b)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-                {s.bullets && (
-                  <ul className="mt-4 space-y-2.5 rounded-2xl border border-line bg-paper-100/55 p-5 text-[14px] leading-6 text-ink-2">
-                    {s.bullets.map((b, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5">
-                        <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-go" />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{withCode(b)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </section>
             ))}
-
-            {/* Footer CTA inside Legal Sheet */}
-            <div className="flex flex-col justify-between gap-4 bg-paper-100/70 p-6 sm:flex-row sm:items-center sm:px-9">
-              <div>
-                <div className="text-[14.5px] font-semibold text-ink">
-                  Ready to inspect Meridian&apos;s workspace controls firsthand?
-                </div>
-                <p className="text-[13px] text-ink-3">
-                  Export or delete missions anytime from the Console, or review the companion{" "}
-                  <Link to={isPrivacy ? "/terms" : "/privacy"} className="font-medium text-sig-deep underline underline-offset-4">
-                    {isPrivacy ? "Terms & Conditions" : "Privacy Policy"}
-                  </Link>
-                  .
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-wrap gap-2.5">
-                <Link to={isPrivacy ? "/terms" : "/privacy"} className="btn-ghost btn-sm">
-                  {isPrivacy ? "Terms & Conditions" : "Privacy Policy"}
-                </Link>
-                <Link to="/app" className="btn-primary btn-sm">
-                  Open Console <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
           </div>
         </div>
       </main>
-
       <Footer />
     </div>
   );

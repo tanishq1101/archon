@@ -43,7 +43,7 @@ export function useModal(open, onClose) {
     const previouslyFocused = document.activeElement;
 
     const onKey = (e) => {
-      if (e.key === "Escape" && stack[stack.length - 1] === token) {
+      if (e.key === "Escape" && !e.defaultPrevented && stack[stack.length - 1] === token) {
         e.stopPropagation();
         closeRef.current?.();
       }

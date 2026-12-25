@@ -5,7 +5,8 @@ import { getToken } from "@/lib/api";
 /**
  * POSTs to a streaming endpoint and accumulates OpenAI-style SSE deltas.
  * Non-delta JSON events (e.g. {"sources": [...]}) are passed to `onMeta`.
- * Automatically aborts active streams on unmount.
+ * `run` resolves to { text, status, error }: "done" only if the stream reached
+ * its end, "stopped" after stop(), reset() or leaving the page, else "failed".
  */
 export function useStream() {
   const [output, setOutput] = useState("");
@@ -23,6 +24,7 @@ export function useStream() {
     setError(null);
     setStreaming(true);
     let text = "";
+    let finished = false;
     try {
       const token = await getToken();
       const res = await fetch(`${API_BASE}${endpoint}`, {
@@ -48,7 +50,11 @@ export function useStream() {
           const line = raw.trim();
           if (!line.startsWith("data: ")) continue;
           const data = line.slice(6);
-          if (data === "[DONE]") continue;
+          if (data === "[DONE]") {
+            // Keep reading: the server saves the result before it closes the stream.
+            finished = true;
+            continue;
+          }
           let parsed;
           try {
             parsed = JSON.parse(data);
@@ -59,16 +65,19 @@ export function useStream() {
           const delta = parsed.choices?.[0]?.delta?.content;
           if (delta) {
             text += delta;
-            setOutput(text);
+            if (abortRef.current === controller) setOutput(text);
           } else if (!parsed.choices && onMeta) {
             onMeta(parsed);
           }
         }
       }
-      return text;
+      if (!finished) throw new Error("The connection closed before the answer was complete. Try again.");
+      return { text, status: "done", error: null };
     } catch (err) {
-      if (err.name !== "AbortError") setError(err.message);
-      return text;
+      if (controller.signal.aborted) return { text, status: "stopped", error: null };
+      const message = err instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : err.message;
+      setError(message);
+      return { text, status: "failed", error: message };
     } finally {
       if (abortRef.current === controller) setStreaming(false);
     }
@@ -76,6 +85,7 @@ export function useStream() {
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
   const reset = useCallback(() => {
+    abortRef.current?.abort();
     setOutput("");
     setError(null);
   }, []);
