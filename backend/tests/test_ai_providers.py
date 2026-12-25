@@ -154,3 +154,39 @@ def test_completion_gives_up_when_the_time_budget_is_spent(providers, monkeypatc
 def test_budget_leaves_a_third_model_a_full_turn():
     # Seen in production: two models hung and only the third answered.
     assert ai_engine.COMPLETE_BUDGET >= 3 * ai_engine.ATTEMPT_TIMEOUT
+
+
+def test_silent_stream_is_abandoned_for_the_next(providers, monkeypatch):
+    monkeypatch.setattr(ai_engine, "FIRST_TOKEN_TIMEOUT", 0.2)
+
+    class Silent(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b": waiting\n\n"
+            await asyncio.sleep(5)
+
+    def handler(host, body):
+        if body["model"] == "gemini-a":
+            return httpx.Response(200, stream=Silent())
+        return httpx.Response(200, text=chunk("real answer") + "data: [DONE]\n\n")
+
+    calls = providers(handler)
+    assert "real answer" in collect()
+    assert [c[1]["model"] for c in calls] == ["gemini-a", "gemini-b"]
+
+
+def test_stream_that_stalls_after_text_reports_it(providers, monkeypatch):
+    monkeypatch.setattr(ai_engine, "STALL_TIMEOUT", 0.2)
+
+    class Stalls(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield chunk("half").encode()
+            await asyncio.sleep(5)
+
+    providers(lambda host, body: httpx.Response(200, stream=Stalls()))
+    out = collect()
+    assert "half" in out and '"error"' in out
+
+
+def test_titles_are_read_from_a_plan_still_being_written():
+    partial = '{"units": [{"key": "U1", "title": "Add \\"tenant\\" column", "files": []}, {"key": "U2", "title": "Write the A'
+    assert ai_engine.titles_so_far(partial) == ['Add "tenant" column']

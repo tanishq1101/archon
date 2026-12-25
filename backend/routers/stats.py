@@ -1,13 +1,14 @@
 """Command Center aggregates and multi-sample interactive workspace seeding."""
+import asyncio
 import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
 
 from backend import ai_engine, config, graph
-from backend.activity import log_event, now_iso
+from backend.activity import log_events, now_iso
 from backend.auth import get_current_user
 from backend.database import db
-from backend.routers.missions import serialize, unit_meta
+from backend.routers.missions import UNIT_SUMMARY, summary, unit_meta
 
 router = APIRouter(prefix="/stats", tags=["Command Center"])
 
@@ -15,10 +16,12 @@ router = APIRouter(prefix="/stats", tags=["Command Center"])
 @router.get("")
 async def command_center(current_user=Depends(get_current_user)):
     uid = current_user["id"]
-    missions = await db.missions.find({"user_id": uid}, order=("created_at", True), limit=200)
-    units = await db.units.find({"user_id": uid}, order=("created_at", True), limit=5000)
-    events = await db.events.find({"user_id": uid}, order=("created_at", True), limit=28)
-    vault_count = await db.vault.count({"user_id": uid})
+    missions, units, events, vault_count = await asyncio.gather(
+        db.missions.find({"user_id": uid}, order=("created_at", True), limit=200),
+        db.units.find({"user_id": uid}, order=("created_at", True), limit=5000, columns=UNIT_SUMMARY),
+        db.events.find({"user_id": uid}, order=("created_at", True), limit=28),
+        db.vault.count({"user_id": uid}),
+    )
 
     mission_titles = {m["id"]: m.get("title") or "Untitled mission" for m in missions}
     by_mission: dict = {}
@@ -28,7 +31,7 @@ async def command_center(current_user=Depends(get_current_user)):
     for m_units in by_mission.values():
         graph.annotate_states(m_units)
 
-    serialized = [serialize(m, by_mission.get(m["id"], [])) for m in missions]
+    serialized = [summary(m, by_mission.get(m["id"], [])) for m in missions]
 
     status = {s: 0 for s in ("todo", "in_progress", "review", "done")}
     agents: dict = {}
@@ -298,15 +301,17 @@ async def seed_demo_workspace(
     uid = current_user["id"]
     now = now_iso()
 
-    existing_missions = await db.missions.find({"user_id": uid}, order=("created_at", True), limit=100)
+    existing_missions, existing_vault = await asyncio.gather(
+        db.missions.find({"user_id": uid}, order=("created_at", True), limit=100, columns=("id", "title")),
+        db.vault.find({"user_id": uid}, limit=100, columns=("title",)),
+    )
     by_title = {m.get("title"): m for m in existing_missions}
 
     catalog = _demo_missions_catalog(now)
     selected = [c for c in catalog if preset == "all" or c["preset"] == preset] or [catalog[0]]
 
     first_mission_id = None
-    total_units_created = 0
-    missions_created = 0
+    mission_rows, unit_rows, vault_rows, events = [], [], [], []
 
     for item in selected:
         if item["title"] in by_title:
@@ -337,12 +342,11 @@ async def seed_demo_workspace(
                 "updated_at": now,
             },
         }
-        await db.missions.insert(mission)
-        missions_created += 1
+        mission_rows.append(mission)
 
-        unit_rows = []
+        rows = []
         for key, title, lane_type, st, risk, cx, wave, agent, deps, files, acc, ver, est_tok, act_tok, rev in item["units"]:
-            unit_rows.append({
+            rows.append({
                 "id": str(uuid.uuid4()),
                 "user_id": uid,
                 "project_id": mission_id,
@@ -373,14 +377,14 @@ async def seed_demo_workspace(
                     **({"review": rev} if rev else {}),
                 },
             })
-        graph.sanitize(unit_rows)
-        await db.units.insert_many(unit_rows)
-        total_units_created += len(unit_rows)
+        graph.sanitize(rows)
+        unit_rows += rows
+        waves = max(r["sprint"] for r in rows)
+        events += [
+            ("mission.created", item["title"]),
+            ("mission.planned", f"{item['title']}: {len(rows)} units in {waves} waves"),
+        ]
 
-        await log_event(uid, "mission.created", item["title"])
-        await log_event(uid, "mission.planned", f"{item['title']}: {len(unit_rows)} units across 3 waves")
-
-    existing_vault = await db.vault.find({"user_id": uid}, limit=100)
     existing_titles = {d.get("title") for d in existing_vault}
     vault_seeds = [
         (
@@ -427,11 +431,10 @@ async def seed_demo_workspace(
             "- Every feature unit must ship with at least one authenticated happy-path test and one 401/422 failure-path test.",
         ),
     ]
-    created_docs = 0
     for title, kind, proj_id, content in vault_seeds:
         if title in existing_titles:
             continue
-        await db.vault.insert({
+        vault_rows.append({
             "id": str(uuid.uuid4()),
             "user_id": uid,
             "title": title,
@@ -441,22 +444,29 @@ async def seed_demo_workspace(
             "word_count": len(content.split()),
             "created_at": now,
         })
-        created_docs += 1
 
-    if missions_created:
-        await log_event(uid, "review.pass", "U1 Author ledger schema & reversible migrations")
-        await log_event(uid, "unit.review", "U4 Implement idempotent posting service (awaiting diff audit)")
-    if created_docs:
-        await log_event(uid, "vault.added", f"Loaded {created_docs} institutional vault records")
+    # Missions first: units and vault records point at them.
+    await db.missions.insert_many(mission_rows)
+    await asyncio.gather(db.units.insert_many(unit_rows), db.vault.insert_many(vault_rows))
 
-    # If everything was already seeded, still return a valid unit count for the primary mission
-    if total_units_created == 0 and first_mission_id:
-        existing_u = await db.units.find({"user_id": uid, "project_id": first_mission_id}, limit=200)
-        total_units_created = len(existing_u)
+    if mission_rows:
+        events += [
+            ("review.pass", "U1 Author ledger schema & reversible migrations"),
+            ("unit.review", "U4 Implement idempotent posting service (waiting for review)"),
+        ]
+    if vault_rows:
+        events.append(("vault.added", f"Loaded {len(vault_rows)} sample vault records"))
+    if events:
+        await log_events(uid, events)
+
+    # Already seeded: still report how many units the first sample has.
+    units_total = len(unit_rows)
+    if not units_total and first_mission_id:
+        units_total = await db.units.count({"user_id": uid, "project_id": first_mission_id})
 
     return {
         "mission_id": first_mission_id,
-        "missions_created": missions_created,
-        "units_created": total_units_created,
-        "vault_docs_created": created_docs,
+        "missions_created": len(mission_rows),
+        "units_created": units_total,
+        "vault_docs_created": len(vault_rows),
     }

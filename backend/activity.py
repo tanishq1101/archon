@@ -13,7 +13,13 @@ def now_iso() -> str:
 
 
 async def log_event(user_id: str, kind: str, text: str) -> None:
+    await log_events(user_id, [(kind, text)])
+
+
+async def log_events(user_id: str, events: list) -> None:
+    """Record several (kind, text) pairs in one write."""
+    rows = [{"user_id": user_id, "type": kind, "query": text[:200], "created_at": now_iso()} for kind, text in events]
     try:
-        await db.events.insert({"user_id": user_id, "type": kind, "query": text[:200], "created_at": now_iso()})
+        await db.events.insert_many(rows)
     except Exception as err:  # noqa: BLE001 - activity must never break a request
-        logger.warning("Could not record activity %s: %s", kind, err)
+        logger.warning("Could not record activity %s: %s", [kind for kind, _ in events], err)

@@ -6,6 +6,7 @@ Column mapping onto the original tasks table (kept so existing rows survive):
     type         -> lane                 meta (jsonb) -> key, deps, files, checks, agent
 Status values are unchanged: todo | in_progress | review | done.
 """
+import asyncio
 import uuid
 from typing import List, Optional
 
@@ -16,7 +17,7 @@ from backend import graph
 from backend.activity import log_event, now_iso
 from backend.auth import get_current_user
 from backend.database import db
-from backend.routers.missions import get_owned, load_units, recompute_waves, serialize_unit, stamp_status, unit_meta
+from backend.routers.missions import load_mission, load_units, recompute_waves, serialize_unit, stamp_status, unit_meta
 
 router = APIRouter(prefix="/units", tags=["Work units"])
 
@@ -82,21 +83,11 @@ async def owned_unit(unit_id: str, user_id: str) -> dict:
     return unit
 
 
-async def mission_view(mission_id: str, user_id: str, unit_id: str) -> dict:
-    units = await load_units(mission_id, user_id)
-    graph.annotate_states(units)
-    for u in units:
-        if u["id"] == unit_id:
-            return serialize_unit(u)
-    raise HTTPException(status_code=404, detail="Unit not found")
-
-
 @router.get("")
 async def list_units(mission_id: Optional[str] = None, current_user=Depends(get_current_user)):
     uid = current_user["id"]
     if mission_id:
-        await get_owned(mission_id, uid)
-        units = await load_units(mission_id, uid)
+        _, units = await load_mission(mission_id, uid)
     else:
         units = await db.units.find({"user_id": uid}, order=("created_at", True), limit=1000)
     graph.annotate_states(units)
@@ -107,8 +98,7 @@ async def list_units(mission_id: Optional[str] = None, current_user=Depends(get_
 async def create_unit(data: UnitCreate, current_user=Depends(get_current_user)):
     uid = current_user["id"]
     validate(data)
-    await get_owned(data.mission_id, uid)
-    existing = await load_units(data.mission_id, uid)
+    _, existing = await load_mission(data.mission_id, uid)
     keys = {unit_meta(u).get("key") for u in existing}
     n = len(existing) + 1
     while f"U{n}" in keys:
@@ -136,10 +126,13 @@ async def create_unit(data: UnitCreate, current_user=Depends(get_current_user)):
             "actual_tokens": 0,
         },
     }
+    # Nothing depends on a new unit yet, so only its own wave needs working out.
+    unit["sprint"] = 1 + max(
+        (int(u.get("sprint") or 1) for u in existing if unit_meta(u).get("key") in unit["meta"]["depends_on"]), default=0)
     await db.units.insert(unit)
-    await recompute_waves(data.mission_id, uid)
     await log_event(uid, "unit.created", f"{unit['meta']['key']} {unit['title']}")
-    return await mission_view(data.mission_id, uid, unit["id"])
+    graph.annotate_states([*existing, unit])
+    return serialize_unit(unit)
 
 
 @router.patch("/{unit_id}")
@@ -172,9 +165,8 @@ async def update_unit(unit_id: str, data: UnitUpdate, current_user=Depends(get_c
         meta["est_tokens"] = data.est_tokens
     if data.actual_tokens is not None:
         meta["actual_tokens"] = data.actual_tokens
-    deps_changed = data.depends_on is not None and data.depends_on != meta.get("depends_on")
+    siblings = await load_units(unit.get("project_id"), uid)
     if data.depends_on is not None:
-        siblings = await load_units(unit.get("project_id"), uid)
         known = {unit_meta(u).get("key") for u in siblings} - {meta.get("key")}
         new_deps = list(dict.fromkeys(str(d) for d in data.depends_on if str(d) in known))
         if graph.creates_cycle(siblings, meta.get("key"), new_deps):
@@ -183,26 +175,24 @@ async def update_unit(unit_id: str, data: UnitUpdate, current_user=Depends(get_c
     patch["meta"] = meta
     await db.units.update({"id": unit_id, "user_id": uid}, patch)
 
-    mission_id = unit.get("project_id")
-    if deps_changed:
-        await recompute_waves(mission_id, uid)
+    updated = {**unit, **patch}
+    units = [updated if u["id"] == unit_id else u for u in siblings]
+    if data.depends_on is not None:
+        await recompute_waves(units, uid)
     if data.status is not None and data.status != unit.get("status"):
         await log_event(uid, f"unit.{data.status}", f"{meta.get('key', '')} {patch.get('title', unit.get('title', ''))}")
-    return await mission_view(mission_id, uid, unit_id)
+    graph.annotate_states(units)
+    return serialize_unit(updated)
 
 
 @router.delete("/{unit_id}")
 async def delete_unit(unit_id: str, current_user=Depends(get_current_user)):
     uid = current_user["id"]
     unit = await owned_unit(unit_id, uid)
-    key = unit_meta(unit).get("key")
-    mission_id = unit.get("project_id")
-    await db.units.delete({"id": unit_id, "user_id": uid})
-    # Detach the removed unit from anything that depended on it.
-    for other in await load_units(mission_id, uid):
-        meta = unit_meta(other)
-        if key in meta.get("depends_on", []):
-            meta["depends_on"] = [d for d in meta["depends_on"] if d != key]
-            await db.units.update({"id": other["id"], "user_id": uid}, {"meta": meta})
-    await recompute_waves(mission_id, uid)
+    _, siblings = await asyncio.gather(
+        db.units.delete({"id": unit_id, "user_id": uid}),
+        load_units(unit.get("project_id"), uid),
+    )
+    # The key no longer exists, so this also detaches it from its dependents.
+    await recompute_waves([u for u in siblings if u["id"] != unit_id], uid)
     return {"deleted": True}

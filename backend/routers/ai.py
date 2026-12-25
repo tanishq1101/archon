@@ -1,5 +1,6 @@
 """AI endpoints. Streaming routes speak OpenAI-style SSE so the client has one
 parser; structured routes (decompose) return validated JSON."""
+import asyncio
 import json
 import logging
 import uuid
@@ -14,7 +15,7 @@ from backend.activity import log_event, now_iso
 from backend.auth import get_current_user
 from backend.database import db
 from backend.rate_limit import limiter
-from backend.routers.missions import get_owned, load_units, recompute_waves, serialize, serialize_unit, stamp_status, unit_meta
+from backend.routers.missions import get_owned, in_order, load_mission, load_units, serialize, stamp_status, unit_meta
 from backend.routers.units import AGENTS, COMPLEXITY, LANES, RISKS
 from backend.routers.vault import user_docs
 
@@ -33,6 +34,9 @@ class SpecIn(BaseModel):
 class DecomposeIn(BaseModel):
     mission_id: str
     replace: bool = True
+    # True: server-sent events, one {"planned": title} per unit as the model
+    # writes it, then {"plan": {...}} with the saved graph.
+    stream: bool = False
 
 
 class ReviewIn(BaseModel):
@@ -108,9 +112,8 @@ async def refine(request: Request, data: RefineIn, current_user=Depends(get_curr
 @limiter.limit("10/minute")
 async def compile_spec(request: Request, data: SpecIn, current_user=Depends(get_current_user)):
     uid = current_user["id"]
-    mission = await get_owned(data.mission_id, uid)
+    mission, docs = await asyncio.gather(get_owned(data.mission_id, uid), user_docs(uid, data.mission_id))
     m = serialize(mission)
-    docs = await user_docs(uid, data.mission_id)
     grounding = retrieval.rank(m["intent"], docs, 3)
     vault = "\n\n".join(f"[{d['title']}]\n{d.get('content', '')[:1500]}" for _, d in grounding)
     user_msg = (
@@ -190,21 +193,59 @@ async def decompose(request: Request, data: DecomposeIn, current_user=Depends(ge
         {"role": "user", "content": f"Mission spec:\n\n{m['spec'][:14000]}\n\nStack: {', '.join(m['stack']) or 'see spec'}\n"
                                     f"Autonomy: {m['autonomy']}\nReturn the JSON object only."},
     ]
+    inputs = {"title": m["title"], "intent": m["intent"], "spec": m["spec"], "stack": m["stack"]}
+    if data.stream:
+        return sse_response(_plan_events(messages, inputs, m, uid, data.replace))
+    return await _save_plan(await _complete_plan(messages, inputs), m, uid, data.replace)
+
+
+async def _complete_plan(messages: list, inputs: dict) -> str:
     try:
-        content = await ai_engine.complete(
-            "decompose",
-            messages,
-            {"title": m["title"], "intent": m["intent"], "spec": m["spec"], "stack": m["stack"]},
-        )
+        return await ai_engine.complete("decompose", messages, inputs)
     except ai_engine.AIError as err:
         raise HTTPException(status_code=502, detail=str(err))
+
+
+async def _plan_events(messages: list, inputs: dict, m: dict, uid: str, replace: bool) -> AsyncIterator[str]:
+    text, sent, error = "", 0, None
+    async for line in ai_engine.stream("decompose", messages, inputs):
+        event = ai_engine.parse_event(line.strip())
+        if event.get("error"):
+            error = event["error"]["message"]
+            continue
+        text += ((event.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
+        if '"' in line:
+            titles = ai_engine.titles_so_far(text)
+            for title in titles[sent:]:
+                yield "data: " + json.dumps({"planned": title}) + "\n\n"
+            sent = len(titles)
+    try:
+        if text and (error or not ai_engine.parse_units(text)):
+            # Cut off part-way. Nothing is saved yet, so ask again in one piece.
+            logger.warning("Streamed plan was unusable (%s); retrying in one piece", error)
+            yield "data: " + json.dumps({"restarted": True}) + "\n\n"
+            text = await _complete_plan(messages, inputs)
+        elif error:
+            raise HTTPException(status_code=502, detail=error)
+        plan = await _save_plan(text, m, uid, replace)
+        yield "data: " + json.dumps({"plan": plan}) + "\n\n"
+    except HTTPException as err:
+        yield ai_engine.sse_error(err.detail)
+    except Exception:  # noqa: BLE001 - the response has started, so report it in-band
+        logger.exception("Saving the plan failed")
+        yield ai_engine.sse_error("The plan could not be saved. Your previous plan is unchanged.")
+    yield "data: [DONE]\n\n"
+
+
+async def _save_plan(content: str, m: dict, uid: str, replace: bool) -> dict:
+    mission_id = m["id"]
     raw_units = ai_engine.parse_units(content)
     if not raw_units:
         raise HTTPException(status_code=502, detail="The model did not return a usable work graph. Try again.")
 
     coerced = [_coerce_unit(r) for r in raw_units[:30]]
     graph.sanitize(coerced)
-    waves = graph.compute_waves(coerced)
+    graph.separate_collisions(coerced)
     now = now_iso()
     rows = []
     for c in coerced:
@@ -213,31 +254,53 @@ async def decompose(request: Request, data: DecomposeIn, current_user=Depends(ge
         rows.append({
             "id": str(uuid.uuid4()),
             "user_id": uid,
-            "project_id": data.mission_id,
+            "project_id": mission_id,
             "title": c["title"],
             "description": c["brief"],
             "status": "todo",
             "priority": c["risk"],
             "story_points": c["complexity"],
-            "sprint": waves.get(meta["key"], 1),
+            "sprint": c["sprint"],
             "type": LANES[c["lane"]],
             "created_at": now,
             "meta": meta,
         })
 
-    if data.replace:
-        await db.units.delete({"user_id": uid, "project_id": data.mission_id})
-    await db.units.insert_many(rows)
-    await db.missions.update({"id": data.mission_id, "user_id": uid}, {"status": "planned"})
+    existing = await load_units(mission_id, uid)
+    if replace:
+        # New rows go in before the old ones come out: a failed insert must not
+        # leave the mission with no plan at all.
+        await db.units.insert_many(rows)
+        if existing:
+            await db.units.delete({"id": [u["id"] for u in existing], "user_id": uid})
+        units = rows
+    else:
+        _renumber(rows, {unit_meta(u).get("key") for u in existing})
+        await db.units.insert_many(rows)
+        units = [*existing, *rows]
+    await db.missions.update({"id": mission_id, "user_id": uid}, {"status": "planned"})
     await log_event(uid, "mission.planned", f"{m['title']}: {len(rows)} units")
 
-    units = await recompute_waves(data.mission_id, uid)
     graph.annotate_states(units)
     return {
-        "units": [serialize_unit(u) for u in sorted(units, key=lambda u: (u.get("sprint", 1), unit_meta(u).get("key", "")))],
+        "units": in_order(units),
         "critical_path": graph.critical_path(units),
         "collisions": graph.file_collisions(units),
     }
+
+
+def _renumber(rows: List[dict], taken: set) -> None:
+    """Give added units keys that do not clash with the ones already there."""
+    n, renamed = 1, {}
+    for row in rows:
+        while f"U{n}" in taken:
+            n += 1
+        renamed[row["meta"]["key"]] = f"U{n}"
+        taken.add(f"U{n}")
+    for row in rows:
+        meta = row["meta"]
+        meta["key"] = renamed[meta["key"]]
+        meta["depends_on"] = [renamed[d] for d in meta["depends_on"]]
 
 
 @router.post("/review")
@@ -275,10 +338,8 @@ async def review(request: Request, data: ReviewIn, current_user=Depends(get_curr
         # have moved it on the board in the meantime.
         current = await db.units.find_one({"id": unit["id"], "user_id": uid}) or unit
         meta = dict(unit_meta(current))
-        mission_id = current.get("project_id")
-        mission = await db.missions.find_one({"id": mission_id, "user_id": uid}) if mission_id else None
-        autonomy = ((mission or {}).get("meta") or {}).get("autonomy", "supervised")
-        siblings = await load_units(mission_id, uid) if mission_id else []
+        mission, siblings = await load_mission(current["project_id"], uid) if current.get("project_id") else ({}, [])
+        autonomy = (mission.get("meta") or {}).get("autonomy", "supervised")
         on_path = meta.get("key") in graph.critical_path(siblings) if siblings else False
         old_status = current.get("status", "todo")
         outcome = policy.decide(autonomy, verdict, current.get("priority", "medium"), old_status, on_path)
@@ -325,10 +386,8 @@ async def ask_vault(request: Request, data: AskIn, current_user=Depends(get_curr
 @limiter.limit("10/minute")
 async def context_file(request: Request, data: ContextIn, current_user=Depends(get_current_user)):
     uid = current_user["id"]
+    mission = serialize(await get_owned(data.mission_id, uid)) if data.mission_id else None
     docs = [d for d in await user_docs(uid, data.mission_id) if d.get("source_type") != "agents"]
-    mission = None
-    if data.mission_id:
-        mission = serialize(await get_owned(data.mission_id, uid))
     budget, parts = 24000, []
     for d in docs:
         chunk = f"[{d.get('source_type', 'text')}] {d.get('title')}\n{d.get('content', '')[:6000]}"

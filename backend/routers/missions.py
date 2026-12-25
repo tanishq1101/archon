@@ -1,4 +1,5 @@
 """Missions: an intent, its compiled spec, and the work graph built from it."""
+import asyncio
 import uuid
 from typing import List, Optional
 
@@ -12,6 +13,9 @@ from backend.auth import get_current_user
 from backend.database import db
 
 router = APIRouter(prefix="/missions", tags=["Missions"])
+
+# Everything a list or a dashboard needs; the agent brief is the bulky part.
+UNIT_SUMMARY = ("id", "project_id", "title", "status", "priority", "story_points", "sprint", "type", "created_at", "meta")
 
 AUTONOMY = {"supervised", "assisted", "autonomous"}
 
@@ -120,6 +124,13 @@ def serialize(mission: dict, units: Optional[List[dict]] = None) -> dict:
     }
 
 
+def summary(mission: dict, units: Optional[List[dict]] = None) -> dict:
+    """A mission for lists: the same shape without the full spec text."""
+    out = serialize(mission, units)
+    out["has_spec"] = bool(out.pop("spec"))
+    return out
+
+
 async def get_owned(mission_id: str, user_id: str) -> dict:
     mission = await db.missions.find_one({"id": mission_id, "user_id": user_id})
     if not mission:
@@ -132,6 +143,7 @@ async def load_units(mission_id: str, user_id: str) -> List[dict]:
     # Backfill stable keys for units created before the work-graph model.
     used = {unit_meta(u).get("key") for u in units}
     n = 1
+    writes = []
     for u in units:
         meta = unit_meta(u)
         if not meta.get("key"):
@@ -140,20 +152,36 @@ async def load_units(mission_id: str, user_id: str) -> List[dict]:
             meta["key"] = f"U{n}"
             used.add(meta["key"])
             meta.setdefault("depends_on", [])
-            await db.units.update({"id": u["id"], "user_id": user_id}, {"meta": meta})
+            writes.append(db.units.update({"id": u["id"], "user_id": user_id}, {"meta": meta}))
+    await asyncio.gather(*writes)
     return units
 
 
-async def recompute_waves(mission_id: str, user_id: str) -> List[dict]:
-    units = await load_units(mission_id, user_id)
+async def load_mission(mission_id: str, user_id: str) -> tuple:
+    """The mission and its units, read together. Raises 404 when not owned."""
+    return await asyncio.gather(get_owned(mission_id, user_id), load_units(mission_id, user_id))
+
+
+def in_order(units: List[dict]) -> List[dict]:
+    """Serialized units, by wave and then by key (U2 before U10)."""
+    def position(u):
+        key = str(unit_meta(u).get("key") or "")
+        return (u.get("sprint") or 1, len(key), key)
+    return [serialize_unit(u) for u in sorted(units, key=position)]
+
+
+async def recompute_waves(units: List[dict], user_id: str) -> List[dict]:
+    """Re-derive waves for a mission's units, saving only the rows that moved."""
     before = {u["id"]: list(unit_meta(u).get("depends_on") or []) for u in units}
     graph.sanitize(units)
     waves = graph.compute_waves(units)
+    writes = []
     for u in units:
         wave = waves.get(unit_meta(u)["key"], 1)
         if u.get("sprint") != wave or before[u["id"]] != u["meta"]["depends_on"]:
             u["sprint"] = wave
-            await db.units.update({"id": u["id"], "user_id": user_id}, {"sprint": wave, "meta": u["meta"]})
+            writes.append(db.units.update({"id": u["id"], "user_id": user_id}, {"sprint": wave, "meta": u["meta"]}))
+    await asyncio.gather(*writes)
     return units
 
 
@@ -216,12 +244,14 @@ def handoff_markdown(mission: dict, units: List[dict]) -> str:
 @router.get("")
 async def list_missions(current_user=Depends(get_current_user)):
     uid = current_user["id"]
-    missions = await db.missions.find({"user_id": uid}, order=("created_at", True), limit=200)
-    units = await db.units.find({"user_id": uid}, limit=5000)
+    missions, units = await asyncio.gather(
+        db.missions.find({"user_id": uid}, order=("created_at", True), limit=200),
+        db.units.find({"user_id": uid}, limit=5000, columns=UNIT_SUMMARY),
+    )
     by_mission: dict = {}
     for u in units:
         by_mission.setdefault(u.get("project_id"), []).append(u)
-    return [serialize(m, by_mission.get(m["id"], [])) for m in missions]
+    return [summary(m, by_mission.get(m["id"], [])) for m in missions]
 
 
 @router.post("", status_code=201)
@@ -255,12 +285,11 @@ async def create_mission(data: MissionCreate, current_user=Depends(get_current_u
 @router.get("/{mission_id}")
 async def get_mission(mission_id: str, current_user=Depends(get_current_user)):
     uid = current_user["id"]
-    mission = await get_owned(mission_id, uid)
-    units = await load_units(mission_id, uid)
+    mission, units = await load_mission(mission_id, uid)
     graph.annotate_states(units)
     return {
         "mission": serialize(mission, units),
-        "units": [serialize_unit(u) for u in sorted(units, key=lambda u: (u.get("sprint", 1), unit_meta(u).get("key", "")))],
+        "units": in_order(units),
         "critical_path": graph.critical_path(units),
         "collisions": graph.file_collisions(units),
     }
@@ -269,7 +298,7 @@ async def get_mission(mission_id: str, current_user=Depends(get_current_user)):
 @router.put("/{mission_id}")
 async def update_mission(mission_id: str, data: MissionUpdate, current_user=Depends(get_current_user)):
     uid = current_user["id"]
-    mission = await get_owned(mission_id, uid)
+    mission, units = await load_mission(mission_id, uid)
     if data.autonomy is not None and data.autonomy not in AUTONOMY:
         raise HTTPException(status_code=422, detail=f"autonomy must be one of {sorted(AUTONOMY)}")
     patch: dict = {}
@@ -289,7 +318,6 @@ async def update_mission(mission_id: str, data: MissionUpdate, current_user=Depe
     meta["updated_at"] = now_iso()
     patch["meta"] = meta
     updated = await db.missions.update({"id": mission_id, "user_id": uid}, patch) or {**mission, **patch}
-    units = await load_units(mission_id, uid)
     return serialize(updated, units)
 
 
@@ -309,8 +337,7 @@ async def delete_mission(mission_id: str, current_user=Depends(get_current_user)
 async def mission_handoff(mission_id: str, current_user=Depends(get_current_user)):
     """The whole mission as one markdown file an agent can be pointed at."""
     uid = current_user["id"]
-    mission = await get_owned(mission_id, uid)
-    units = await load_units(mission_id, uid)
+    mission, units = await load_mission(mission_id, uid)
     return PlainTextResponse(handoff_markdown(mission, units), media_type="text/markdown")
 
 
@@ -318,28 +345,27 @@ async def mission_handoff(mission_id: str, current_user=Depends(get_current_user
 async def dispatch_ready_wave(mission_id: str, current_user=Depends(get_current_user)):
     """Advance all ready units in the earliest active wave to in_progress and return a wave brief."""
     uid = current_user["id"]
-    mission = await get_owned(mission_id, uid)
-    units = await load_units(mission_id, uid)
+    mission, units = await load_mission(mission_id, uid)
     graph.annotate_states(units)
     ready = [u for u in units if u.get("ready")]
     if not ready:
         raise HTTPException(status_code=409, detail="No ready units available to dispatch right now.")
     target_wave = min(int(u.get("sprint") or 1) for u in ready)
     batch = [u for u in ready if int(u.get("sprint") or 1) == target_wave]
-    keys = []
+    keys = [unit_meta(u).get("key", "") for u in batch]
     for u in batch:
-        meta = dict(unit_meta(u))
-        stamp_status(meta, u.get("status"), "in_progress")
-        await db.units.update({"id": u["id"], "user_id": uid}, {"status": "in_progress", "meta": meta})
-        keys.append(unit_meta(u).get("key", ""))
+        stamp_status(unit_meta(u), u.get("status"), "in_progress")
+        u["status"] = "in_progress"
+    await asyncio.gather(*(
+        db.units.update({"id": u["id"], "user_id": uid}, {"status": "in_progress", "meta": unit_meta(u)}) for u in batch
+    ))
     await log_event(uid, "unit.in_progress", f"Dispatched Wave {target_wave}: {', '.join(keys)}")
-    refreshed = await load_units(mission_id, uid)
-    graph.annotate_states(refreshed)
+    graph.annotate_states(units)
     return {
         "wave": target_wave,
         "dispatched": keys,
         "handoff": handoff_markdown(mission, batch),
-        "units": [serialize_unit(u) for u in sorted(refreshed, key=lambda u: (u.get("sprint", 1), unit_meta(u).get("key", "")))],
+        "units": in_order(units),
     }
 
 
@@ -347,8 +373,7 @@ async def dispatch_ready_wave(mission_id: str, current_user=Depends(get_current_
 async def duplicate_mission(mission_id: str, current_user=Depends(get_current_user)):
     """Clone an existing mission charter and its work graph into a fresh copy."""
     uid = current_user["id"]
-    orig = await get_owned(mission_id, uid)
-    orig_units = await load_units(mission_id, uid)
+    orig, orig_units = await load_mission(mission_id, uid)
     now = now_iso()
     new_id = str(uuid.uuid4())
     meta = dict(orig.get("meta") or {})

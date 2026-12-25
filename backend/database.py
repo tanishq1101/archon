@@ -9,7 +9,8 @@ Three interchangeable backends expose the same small async API:
     await table.delete(query)         -> number of rows removed
     await table.count(query)
 
-`query` is a dict of equality filters. Every workspace router call passes
+`query` is a dict of equality filters; a list value matches any of its items.
+`columns` trims a read to the fields a caller needs. Every workspace router call passes
 `user_id`, so tenant scoping is enforced in the same statement as the read or
 write.
 
@@ -34,6 +35,11 @@ logger = logging.getLogger(__name__)
 
 Query = Dict[str, Any]
 Order = Optional[Tuple[str, bool]]  # (column, descending)
+Columns = Optional[Tuple[str, ...]]
+
+
+def _project(rows: List[dict], columns: Columns) -> List[dict]:
+    return [{k: r[k] for k in columns if k in r} for r in rows] if columns else rows
 
 
 class MemoryTable:
@@ -46,15 +52,16 @@ class MemoryTable:
 
     @staticmethod
     def _match(row: dict, query: Query) -> bool:
-        return all(row.get(k) == v for k, v in query.items())
+        return all(row.get(k) in v if isinstance(v, list) else row.get(k) == v for k, v in query.items())
 
-    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0,
+                   columns: Columns = None) -> List[dict]:
         with self._lock:
             rows = [copy.deepcopy(r) for r in self.rows if self._match(r, query)]
         if order:
             col, desc = order
             rows.sort(key=lambda r: (r.get(col) is None, r.get(col)), reverse=desc)
-        return rows[offset: offset + limit]
+        return _project(rows[offset: offset + limit], columns)
 
     async def find_one(self, query: Query) -> Optional[dict]:
         rows = await self.find(query, limit=1)
@@ -133,14 +140,17 @@ class SQLiteTable:
 
     @staticmethod
     def _match(row: dict, query: Query) -> bool:
-        return all(row.get(k) == v for k, v in query.items())
+        return all(row.get(k) in v if isinstance(v, list) else row.get(k) == v for k, v in query.items())
 
     def _where_clause(self, query: Query) -> Tuple[str, list]:
         indexed = {"id", "user_id", "project_id", "created_at"}
         clauses, params = [], []
         for k, v in query.items():
             if k in indexed:
-                if v is None:
+                if isinstance(v, list):
+                    clauses.append(f'"{k}" IN ({",".join("?" * len(v))})')
+                    params.extend(str(i) for i in v)
+                elif v is None:
                     clauses.append(f'"{k}" IS NULL')
                 else:
                     clauses.append(f'"{k}" = ?')
@@ -154,7 +164,8 @@ class SQLiteTable:
         rows = [json.loads(r[0]) for r in cur.fetchall()]
         return [r for r in rows if self._match(r, query)]
 
-    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0,
+                   columns: Columns = None) -> List[dict]:
         def run():
             with self._lock:
                 with self._connect() as conn:
@@ -162,7 +173,7 @@ class SQLiteTable:
             if order:
                 col, desc = order
                 rows.sort(key=lambda r: (r.get(col) is None, r.get(col)), reverse=desc)
-            return rows[offset: offset + limit]
+            return _project(rows[offset: offset + limit], columns)
 
         return await asyncio.to_thread(run)
 
@@ -286,7 +297,7 @@ class SupabaseTable:
 
     def _filtered(self, builder, query: Query):
         for k, v in query.items():
-            builder = builder.eq(k, v)
+            builder = builder.in_(k, v) if isinstance(v, list) else builder.eq(k, v)
         return builder
 
     @staticmethod
@@ -321,9 +332,10 @@ class SupabaseTable:
                 return await asyncio.to_thread(fn, payload)
             raise
 
-    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0,
+                   columns: Columns = None) -> List[dict]:
         def run():
-            q = self._filtered(self.client.table(self.name).select("*"), query)
+            q = self._filtered(self.client.table(self.name).select(",".join(columns) if columns else "*"), query)
             if order:
                 q = q.order(order[0], desc=order[1])
             return q.range(offset, offset + limit - 1).execute().data or []
@@ -417,15 +429,16 @@ class SupabaseDocTable:
             row["created_at"] = doc["created_at"]
         return row
 
-    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0) -> List[dict]:
+    async def find(self, query: Query, order: Order = None, limit: int = 100, offset: int = 0,
+                   columns: Columns = None) -> List[dict]:
         def remote():
             docs = self._load(query)
             if order:
                 col, desc = order
                 docs.sort(key=lambda d: (d.get(col) is None, d.get(col)), reverse=desc)
-            return docs[offset: offset + limit]
+            return _project(docs[offset: offset + limit], columns)
 
-        return await self._run(remote, lambda t: t.find(query, order, limit, offset))
+        return await self._run(remote, lambda t: t.find(query, order, limit, offset, columns))
 
     async def find_one(self, query: Query) -> Optional[dict]:
         rows = await self.find(query, limit=1)

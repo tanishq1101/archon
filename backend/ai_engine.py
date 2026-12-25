@@ -11,6 +11,7 @@ line-level security, scope, and criterion verification. It is disabled in
 production by config.py.
 """
 import asyncio
+import contextlib
 import json
 import logging
 import re
@@ -31,6 +32,10 @@ GEMINI_URL = f"{GEMINI_BASE}/chat/completions"
 # model must not use it all up before the next one gets a turn.
 ATTEMPT_TIMEOUT = 75
 COMPLETE_BUDGET = 240
+# Streams show their first text within a few seconds. A model that stays silent
+# this long is stuck, so the next one gets a turn; the same goes for a stall.
+FIRST_TOKEN_TIMEOUT = 25
+STALL_TIMEOUT = 40
 
 UNAVAILABLE = "The AI service is temporarily unavailable. Please try again."
 KEY_REJECTED = "The AI provider rejected the server's API key. Check the key in the project settings."
@@ -76,10 +81,10 @@ def _payloads(target: _Target, kind: str, messages: list, stream_reply: bool) ->
     """The request to send, then a plainer one to try if the first is refused."""
     base = {"model": target.model, "messages": messages, "stream": stream_reply}
     if target.provider == "openrouter":
-        yield {**base, "max_tokens": 4096 if stream_reply else 6000}
+        yield {**base, "max_tokens": 6000 if kind == "decompose" else 4096}
         return
     # Gemini counts its thinking against max_tokens, so it needs more room.
-    base["max_tokens"] = 8192 if stream_reply else 16384
+    base["max_tokens"] = 16384 if kind == "decompose" else 8192
     extra = {"reasoning_effort": "low"}
     if kind == "decompose":
         extra["response_format"] = {"type": "json_object"}
@@ -123,11 +128,11 @@ def _sse(content: str) -> str:
     return "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}) + "\n\n"
 
 
-def _sse_error(message: str) -> str:
+def sse_error(message: str) -> str:
     return "data: " + json.dumps({"error": {"message": message}}) + "\n\n"
 
 
-def _event(line: str) -> dict:
+def parse_event(line: str) -> dict:
     if not line.startswith("data: ") or line.startswith("data: [DONE]"):
         return {}
     try:
@@ -146,8 +151,11 @@ async def stream(kind: str, messages: list, mock_input: Optional[dict] = None) -
     """Yields SSE lines in OpenAI delta format, ending with [DONE]."""
     if config.AI_PROVIDER == "mock":
         text = MOCK[kind](mock_input or {})
-        for chunk in re.findall(r"\S+\s*|\s+", text):
-            yield _sse(chunk)
+        chunks = re.findall(r"\S+\s*|\s+", text)
+        # A plan is long JSON; send it in bigger pieces so the demo stays quick.
+        size = max(1, len(chunks) // 400)
+        for i in range(0, len(chunks), size):
+            yield _sse("".join(chunks[i:i + size]))
             await asyncio.sleep(0.003)
         yield "data: [DONE]\n\n"
         return
@@ -158,26 +166,34 @@ async def stream(kind: str, messages: list, mock_input: Optional[dict] = None) -
             continue
         for payload in _payloads(target, kind, messages, True):
             started = False
+            first_by = time.monotonic() + FIRST_TOKEN_TIMEOUT
             try:
-                async with httpx.AsyncClient(timeout=120) as client:
-                    async with client.stream("POST", target.url, headers=_headers(target.key), json=payload) as resp:
+                async with httpx.AsyncClient(timeout=STALL_TIMEOUT) as client:
+                    request = client.build_request("POST", target.url, headers=_headers(target.key), json=payload)
+                    resp = await asyncio.wait_for(client.send(request, stream=True), FIRST_TOKEN_TIMEOUT)
+                    async with contextlib.aclosing(resp):
                         if resp.status_code != 200:
                             body = (await resp.aread()).decode(errors="replace")
                             if attempts.failed(target, resp.status_code, body):
                                 continue
                             break
-                        async for line in resp.aiter_lines():
-                            event = _event(line)
+                        lines = resp.aiter_lines()
+                        while True:
+                            limit = STALL_TIMEOUT if started else max(0, first_by - time.monotonic())
+                            line = await asyncio.wait_for(anext(lines, None), limit)
+                            if line is None:
+                                break
+                            event = parse_event(line)
                             if _has_text(event):
                                 started = True
                                 yield line + "\n\n"
                             elif event.get("error"):
                                 raise AIError(str(event["error"]))
             except Exception as err:  # noqa: BLE001
-                logger.error("Streaming error from %s: %s", target.model, err)
+                logger.error("Streaming error from %s: %r", target.model, err)
                 if started:
                     # Text is already on screen; another model would append a second answer.
-                    yield _sse_error(INTERRUPTED)
+                    yield sse_error(INTERRUPTED)
                     yield "data: [DONE]\n\n"
                     return
                 break
@@ -186,7 +202,7 @@ async def stream(kind: str, messages: list, mock_input: Optional[dict] = None) -
                 return
             logger.warning("%s returned an empty reply", target.model)
             break
-    yield _sse_error(attempts.reason)
+    yield sse_error(attempts.reason)
     yield "data: [DONE]\n\n"
 
 
@@ -248,6 +264,20 @@ async def provider_status() -> str:
         status = "unreachable"
     _probe.update(at=now, status=status)
     return status
+
+
+_UNIT_TITLE = re.compile(r'"title"\s*:\s*("(?:[^"\\]|\\.)+")')
+
+
+def titles_so_far(partial: str) -> List[str]:
+    """Unit titles already written in a plan that is still streaming."""
+    titles = []
+    for quoted in _UNIT_TITLE.findall(partial):
+        try:
+            titles.append(json.loads(quoted, strict=False))
+        except ValueError:  # an escape JSON does not allow
+            titles.append(quoted.strip('"'))
+    return titles
 
 
 def parse_units(content: str) -> list:

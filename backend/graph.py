@@ -130,6 +130,30 @@ def _paths_overlap(a: str, b: str) -> bool:
     return na == nb or na.startswith(nb + "/") or nb.startswith(na + "/")
 
 
+def separate_collisions(units: List[dict]) -> List[dict]:
+    """Make later units wait for earlier ones that touch the same files.
+
+    Units in one wave have no path between them, so adding an edge there can
+    never close a loop. A bare top-level folder ("src/**") would serialise the
+    whole plan, so those overlaps are left for `file_collisions` to report.
+    """
+    by_key = {u["meta"]["key"]: u for u in units}
+    for _ in range(len(units)):
+        waves = compute_waves(units)
+        for u in units:
+            u["sprint"] = waves[u["meta"]["key"]]
+        clash = next((c for c in file_collisions(units) if c["narrow"]), None)
+        if not clash:
+            break
+        first, second = clash["units"]
+        by_key[second]["meta"]["depends_on"].append(first)
+    return units
+
+
+def _is_narrow(path: str) -> bool:
+    return "/" in path.strip().lstrip("./").rstrip("/*") or "." in path.rsplit("/", 1)[-1]
+
+
 def file_collisions(units: List[dict]) -> List[dict]:
     """Return pairs of units in the same parallel wave claiming overlapping file scopes."""
     by_wave: Dict[int, List[dict]] = {}
@@ -148,8 +172,13 @@ def file_collisions(units: List[dict]) -> List[dict]:
                 ub = group[j]
                 fb = (ub.get("meta") or {}).get("files") or []
                 kb = (ub.get("meta") or {}).get("key", "")
-                overlaps = sorted({p for p in fa for q in fb if _paths_overlap(p, q)})
-                if overlaps:
-                    collisions.append({"wave": wave, "units": [ka, kb], "paths": overlaps[:4]})
+                pairs = [(p, q) for p in fa for q in fb if _paths_overlap(p, q)]
+                if pairs:
+                    collisions.append({
+                        "wave": wave,
+                        "units": [ka, kb],
+                        "paths": sorted({p for p, _ in pairs})[:4],
+                        "narrow": any(_is_narrow(p) and _is_narrow(q) for p, q in pairs),
+                    })
     return collisions
 

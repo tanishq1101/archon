@@ -384,13 +384,16 @@ async def _ensure_seeded() -> None:
     global _seeded
     if _seeded:
         return
+    async def seed(table, rows):
+        if await table.count({}) == 0:
+            await table.insert_many(rows)
+
     async with _seed_lock:
-        if await db.community_posts.count({}) == 0:
-            await db.community_posts.insert_many(_SEED_POSTS)
-        if await db.community_blueprints.count({}) == 0:
-            await db.community_blueprints.insert_many(_SEED_BLUEPRINTS)
-        if await db.community_guilds.count({}) == 0:
-            await db.community_guilds.insert_many(_SEED_GUILDS)
+        await asyncio.gather(
+            seed(db.community_posts, _SEED_POSTS),
+            seed(db.community_blueprints, _SEED_BLUEPRINTS),
+            seed(db.community_guilds, _SEED_GUILDS),
+        )
         _seeded = True
 
 
@@ -507,14 +510,13 @@ async def community_overview():
     )
 
     builders = sum(g["members"] + len(g.get("joined_by") or []) for g in guilds)
-    total_forks = sum(int(b.get("forks") or 0) for b in blueprints)
     tag_counts = Counter(t for p in posts for t in (p.get("tags") or []))
     return {
         "metrics": {
             "builders": builders,
             "blueprints": len(blueprints),
             "posts": len(posts),
-            "verified_merges": total_forks + verified_units,
+            "units_done": verified_units,
             "active_guilds": len(guilds),
         },
         "featured_posts": [_serialize_post(p) for p in posts[:4]],
@@ -726,7 +728,7 @@ async def publish_blueprint(payload: CreateBlueprintIn, current_user=Depends(get
         "starred_by": [uid],
         "author": name,
         "author_id": uid,
-        "verified": True,
+        "verified": False,
         "created_at": _now_iso(),
     }
     await db.community_blueprints.insert(bp)
@@ -792,11 +794,13 @@ async def list_guilds(current_user=Depends(get_current_user)):
 async def get_guild_detail(guild_id: str, current_user=Depends(get_current_user)):
     await _ensure_seeded()
     uid = current_user["id"]
-    g = await db.community_guilds.find_one({"id": guild_id})
+    g, all_posts, all_blueprints = await asyncio.gather(
+        db.community_guilds.find_one({"id": guild_id}),
+        db.community_posts.find({}, order=("created_at", True), limit=200),
+        db.community_blueprints.find({}, order=("created_at", True), limit=200),
+    )
     if not g:
         raise HTTPException(status_code=404, detail="Group not found")
-    all_posts = await db.community_posts.find({}, order=("created_at", True), limit=200)
-    all_blueprints = await db.community_blueprints.find({}, order=("created_at", True), limit=200)
     tokens = {t.lower() for t in (g.get("tags") or [])} | {w.lower() for w in g["name"].split() if len(w) > 3}
     posts = [
         _serialize_post(p, uid)

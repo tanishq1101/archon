@@ -38,6 +38,8 @@ Rules:
 - Produce 6 to 14 units.
 - One unit = one focused agent session (roughly under an hour) touching a bounded set of files.
 - Contracts first: schemas, interfaces and shared types come before the units that consume them.
+- Units that can run at the same time must not list the same file. If two units need one file, merge them or make one depend on the other.
+- List real, specific paths. Avoid whole top-level folders such as "src/**".
 - Maximise parallelism. Only add a dependency when a unit truly cannot start without another unit's output.
 - Every unit needs at least one verify command (test, typecheck, lint, curl, script) that proves it is done.
 - Route work that needs credentials, payments, legal or product judgment to agent "human".

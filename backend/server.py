@@ -9,6 +9,7 @@ if "backend" not in sys.modules:
     backend_mock.__path__ = [current_dir]
     sys.modules["backend"] = backend_mock
 
+import asyncio
 import time
 import logging
 import jwt
@@ -194,7 +195,7 @@ async def _db_ok() -> bool:
 @app.get("/healthz", tags=["Health"])
 @app.get("/api/health", tags=["Health"])
 async def healthz():
-    db_ok = await _db_ok()
+    db_ok, ai_status = await asyncio.gather(_db_ok(), ai_engine.provider_status())
     return JSONResponse(
         status_code=200 if db_ok else 503,
         content={
@@ -203,7 +204,7 @@ async def healthz():
             "data": db.backend,
             "db": "ok" if db_ok else "error",
             "ai": config.AI_PROVIDER,
-            "ai_status": await ai_engine.provider_status(),
+            "ai_status": ai_status,
             "auth": "clerk" if config.CLERK_JWKS_URL else "dev",
             "version": app.version,
         },
