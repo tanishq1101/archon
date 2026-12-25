@@ -27,10 +27,10 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
 GEMINI_URL = f"{GEMINI_BASE}/chat/completions"
 
-# Seconds. The browser waits 180 for a work graph (MissionDetail.jsx), so one hung
+# Seconds. The browser waits 270 for a work graph (MissionDetail.jsx), so one hung
 # model must not use it all up before the next one gets a turn.
 ATTEMPT_TIMEOUT = 75
-COMPLETE_BUDGET = 165
+COMPLETE_BUDGET = 240
 
 UNAVAILABLE = "The AI service is temporarily unavailable. Please try again."
 KEY_REJECTED = "The AI provider rejected the server's API key. Check the key in the project settings."

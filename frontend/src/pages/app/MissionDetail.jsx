@@ -609,7 +609,7 @@ export default function MissionDetail() {
   const plan = async () => {
     setPlanning(true);
     try {
-      const res = await api.post("/ai/decompose", { mission_id: id, replace: true }, { timeout: 180_000 });
+      const res = await api.post("/ai/decompose", { mission_id: id, replace: true }, { timeout: 270_000 });
       await reload();
       setTab("graph");
       toast.success(`Planned ${res.data.units.length} work units`, { description: `Critical path: ${res.data.critical_path.join(" → ")}` });

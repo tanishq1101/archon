@@ -149,3 +149,8 @@ def test_completion_gives_up_when_the_time_budget_is_spent(providers, monkeypatc
     with pytest.raises(ai_engine.AIError):
         asyncio.run(ai_engine.complete("decompose", MESSAGES, {}))
     assert [c[1]["model"] for c in calls] == ["gemini-a", "gemini-b"]
+
+
+def test_budget_leaves_a_third_model_a_full_turn():
+    # Seen in production: two models hung and only the third answered.
+    assert ai_engine.COMPLETE_BUDGET >= 3 * ai_engine.ATTEMPT_TIMEOUT
