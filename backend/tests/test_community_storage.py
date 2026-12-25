@@ -1,7 +1,10 @@
 """The Supabase document tables behind the community pages."""
 import asyncio
+import threading
+import time
 
 from backend.database import SupabaseDocTable
+from backend.routers import community
 
 
 class FakeResult:
@@ -93,3 +96,47 @@ def test_missing_table_falls_back_to_memory():
     table = SupabaseDocTable(FakeClient(missing={"posts"}), "posts")
     run(table.insert({"id": "p1", "created_at": "2026-01-01T00:00:00Z"}))
     assert run(table.count({})) == 1
+
+
+class SlowCountingClient(FakeClient):
+    """Records how many reads the server makes and how many overlap."""
+
+    def __init__(self):
+        super().__init__()
+        self.reads, self.in_flight, self.peak = 0, 0, 0
+        self.guard = threading.Lock()
+
+    def table(self, name):
+        client, query = self, super().table(name)
+        execute = query.execute
+
+        def slow_execute():
+            with client.guard:
+                client.reads += query.op == "select"
+                client.in_flight += 1
+                client.peak = max(client.peak, client.in_flight)
+            time.sleep(0.05)
+            try:
+                return execute()
+            finally:
+                with client.guard:
+                    client.in_flight -= 1
+
+        query.execute = slow_execute
+        return query
+
+
+def test_overview_reads_each_table_once_and_together(monkeypatch):
+    """Production took 4.5 to 9 seconds: seven database round trips in a row."""
+    client = SlowCountingClient()
+    for attr in ("community_posts", "community_blueprints", "community_guilds"):
+        monkeypatch.setattr(community.db, attr, SupabaseDocTable(client, attr))
+    monkeypatch.setattr(community, "_seeded", False, raising=False)
+
+    run(community.community_overview())
+    client.reads, client.peak = 0, 0
+    result = run(community.community_overview())
+
+    assert result["metrics"]["posts"] > 0
+    assert client.reads == 3
+    assert client.peak == 3

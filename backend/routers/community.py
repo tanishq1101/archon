@@ -373,8 +373,17 @@ for _item in (*_SEED_POSTS, *_SEED_BLUEPRINTS, *_SEED_GUILDS, *_FELLOWS):
 _seed_lock = asyncio.Lock()
 
 
+_seeded = False
+
+
 async def _ensure_seeded() -> None:
-    """Seed community tables once if empty, preserving user edits across restarts."""
+    """Seed community tables once if empty, preserving user edits across restarts.
+
+    Checked once per server instance: each check is a database round trip.
+    """
+    global _seeded
+    if _seeded:
+        return
     async with _seed_lock:
         if await db.community_posts.count({}) == 0:
             await db.community_posts.insert_many(_SEED_POSTS)
@@ -382,6 +391,7 @@ async def _ensure_seeded() -> None:
             await db.community_blueprints.insert_many(_SEED_BLUEPRINTS)
         if await db.community_guilds.count({}) == 0:
             await db.community_guilds.insert_many(_SEED_GUILDS)
+        _seeded = True
 
 
 def _serialize_post(post: dict, uid: Optional[str] = None) -> dict:
@@ -489,10 +499,12 @@ class CreateBlueprintIn(BaseModel):
 async def community_overview():
     """Public summary computed from real stored posts, blueprints, guilds, and workspace activity."""
     await _ensure_seeded()
-    posts = await db.community_posts.find({}, order=("created_at", True), limit=200)
-    blueprints = await db.community_blueprints.find({}, order=("created_at", True), limit=200)
-    guilds = await db.community_guilds.find({}, order=("created_at", False), limit=100)
-    verified_units = await db.units.count({"status": "done"})
+    posts, blueprints, guilds, verified_units = await asyncio.gather(
+        db.community_posts.find({}, order=("created_at", True), limit=200),
+        db.community_blueprints.find({}, order=("created_at", True), limit=200),
+        db.community_guilds.find({}, order=("created_at", False), limit=100),
+        db.units.count({"status": "done"}),
+    )
 
     builders = sum(g["members"] + len(g.get("joined_by") or []) for g in guilds)
     total_forks = sum(int(b.get("forks") or 0) for b in blueprints)
