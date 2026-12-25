@@ -128,3 +128,24 @@ def test_failures_say_what_to_fix(providers, status, needle):
         asyncio.run(ai_engine.complete("decompose", MESSAGES, {}))
     assert needle.lower() in str(err.value).lower()
     assert needle.lower() in collect().lower()
+
+
+async def _slow_reply():
+    await asyncio.sleep(1)
+    return ok_json("too late")
+
+
+def test_hung_model_is_abandoned_for_the_next(providers, monkeypatch):
+    monkeypatch.setattr(ai_engine, "ATTEMPT_TIMEOUT", 0.2)
+    calls = providers(lambda host, body: _slow_reply() if body["model"] == "gemini-a" else ok_json("second"))
+    assert asyncio.run(ai_engine.complete("decompose", MESSAGES, {})) == "second"
+    assert [c[1]["model"] for c in calls] == ["gemini-a", "gemini-b"]
+
+
+def test_completion_gives_up_when_the_time_budget_is_spent(providers, monkeypatch):
+    monkeypatch.setattr(ai_engine, "ATTEMPT_TIMEOUT", 0.2)
+    monkeypatch.setattr(ai_engine, "COMPLETE_BUDGET", 0.3)
+    calls = providers(lambda host, body: _slow_reply())
+    with pytest.raises(ai_engine.AIError):
+        asyncio.run(ai_engine.complete("decompose", MESSAGES, {}))
+    assert [c[1]["model"] for c in calls] == ["gemini-a", "gemini-b"]

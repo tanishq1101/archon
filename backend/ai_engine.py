@@ -27,6 +27,11 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
 GEMINI_URL = f"{GEMINI_BASE}/chat/completions"
 
+# Seconds. The browser waits 180 for a work graph (MissionDetail.jsx), so one hung
+# model must not use it all up before the next one gets a turn.
+ATTEMPT_TIMEOUT = 75
+COMPLETE_BUDGET = 165
+
 UNAVAILABLE = "The AI service is temporarily unavailable. Please try again."
 KEY_REJECTED = "The AI provider rejected the server's API key. Check the key in the project settings."
 NO_CREDITS = "The AI provider account is out of credits."
@@ -189,13 +194,19 @@ async def complete(kind: str, messages: list, mock_input: Optional[dict] = None)
     if config.AI_PROVIDER == "mock":
         return MOCK[kind](mock_input or {})
     attempts = _Attempts()
+    deadline = time.monotonic() + COMPLETE_BUDGET
     for target in _targets():
         if target.provider in attempts.rejected:
             continue
         for payload in _payloads(target, kind, messages, False):
+            limit = min(ATTEMPT_TIMEOUT, deadline - time.monotonic())
+            if limit <= 0:
+                break
             try:
-                async with httpx.AsyncClient(timeout=120) as client:
-                    resp = await client.post(target.url, headers=_headers(target.key), json=payload)
+                async with httpx.AsyncClient(timeout=limit) as client:
+                    request = client.post(target.url, headers=_headers(target.key), json=payload)
+                    # httpx times each read separately; this limits the whole attempt.
+                    resp = await asyncio.wait_for(request, limit)
                 if resp.status_code != 200:
                     if attempts.failed(target, resp.status_code, resp.text):
                         continue
@@ -205,7 +216,7 @@ async def complete(kind: str, messages: list, mock_input: Optional[dict] = None)
                     return content
                 logger.warning("%s returned an empty reply", target.model)
             except Exception as err:  # noqa: BLE001
-                logger.error("Completion error from %s: %s", target.model, err)
+                logger.error("Completion error from %s: %r", target.model, err)
             break
     status = f" (upstream status {attempts.status})" if attempts.status else ""
     raise AIError(attempts.reason + status)
