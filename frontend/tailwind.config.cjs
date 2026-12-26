@@ -52,23 +52,46 @@ module.exports = {
           DEFAULT: "#9E2A2B",
           tint: "#F9E6E6",
         },
+        sage: {
+          DEFAULT: "#DCE5DE",
+          soft: "#EDF2EE",
+          deep: "#C6D3C9",
+        },
       },
       boxShadow: {
         card: "0 1px 2px rgba(13, 25, 21, 0.04), 0 8px 28px -12px rgba(13, 25, 21, 0.09)",
+        lift: "0 2px 6px rgba(13, 25, 21, 0.06), 0 18px 40px -16px rgba(13, 25, 21, 0.14)",
         panel: "0 24px 64px -20px rgba(8, 17, 14, 0.28)",
       },
       keyframes: {
         "strip-in": { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "none" } },
+        "fade-up": { from: { opacity: 0, transform: "translateY(14px)" }, to: { opacity: 1, transform: "none" } },
         blink: { "50%": { opacity: 0 } },
         shimmer: {
           "0%": { backgroundPosition: "-200% 0" },
           "100%": { backgroundPosition: "200% 0" },
         },
+        "meridian-scan": {
+          "0%": { transform: "translateX(-110%)" },
+          "100%": { transform: "translateX(260%)" },
+        },
+        "meridian-orbit": {
+          "0%": { transform: "rotate(0deg)" },
+          "100%": { transform: "rotate(360deg)" },
+        },
+        "tile-pulse": {
+          "0%, 100%": { opacity: 0.45, transform: "translateY(0px)" },
+          "50%": { opacity: 0.95, transform: "translateY(-3px)" },
+        },
       },
       animation: {
         "strip-in": "strip-in .45s cubic-bezier(.22,1,.36,1) both",
+        "fade-up": "fade-up .55s cubic-bezier(.22,1,.36,1) both",
         blink: "blink 1s step-end infinite",
         shimmer: "shimmer 2.1s cubic-bezier(.4,0,.2,1) infinite",
+        "meridian-scan": "meridian-scan 1.75s cubic-bezier(.4,0,.2,1) infinite",
+        "meridian-orbit": "meridian-orbit 2.8s linear infinite",
+        "tile-pulse": "tile-pulse 1.9s ease-in-out infinite",
       },
     },
   },

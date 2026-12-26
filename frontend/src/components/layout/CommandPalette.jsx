@@ -39,13 +39,16 @@ function Palette({ nav, onClose }) {
     const pages = [
       { label: "New mission", hint: "Create", to: "/app/missions/new" },
       ...nav.map((n) => ({ label: n.label, hint: "Page", to: n.to })),
+      { label: "How it works", hint: "Guide", to: "/how-it-works" },
+      { label: "Starter blueprints", hint: "Guide", to: "/blueprints" },
+      { label: "Security", hint: "Guide", to: "/security" },
       { label: "Privacy", hint: "Page", to: "/privacy" },
       { label: "Terms", hint: "Page", to: "/terms" },
     ];
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const records = found.flat().filter(Boolean);
     // With nothing typed, a short list of places to go beats every record there is.
-    const all = words.length ? [...pages, ...records] : [...pages.slice(0, -2), ...(found[0] || []).slice(0, 5)];
+    const all = words.length ? [...pages, ...records] : [...pages.slice(0, -5), ...(found[0] || []).slice(0, 5)];
     return all.filter((i) => words.every((w) => `${i.label} ${i.hint}`.toLowerCase().includes(w))).slice(0, 40);
   }, [nav, found, q]);
 

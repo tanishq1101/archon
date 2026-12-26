@@ -43,14 +43,24 @@ export default function AuthPage({ mode }) {
 
   return (
     <div className="grid min-h-screen grid-cols-1 bg-white lg:grid-cols-2">
-      <div className="hidden flex-col justify-between overflow-hidden bg-[#DCE5DE] p-12 lg:flex">
+      <div className="hidden flex-col justify-between overflow-hidden bg-sage arch-grid p-12 lg:flex">
         <Logo />
-        <WaveGlyph waves={4} units={11} className="origin-left scale-[2.4]" />
-        <p className="display max-w-md text-[40px] text-ink">Plan the work once. Let your agents run it side by side.</p>
+        <div className="space-y-8">
+          <div className="img-frame aspect-[16/10] max-w-lg shadow-card">
+            <img src="/images/hero-atrium.jpg" alt="Meridian travertine architectural atrium" />
+          </div>
+          <WaveGlyph waves={4} units={11} className="origin-left scale-[1.5]" />
+        </div>
+        <p className="display max-w-md text-[38px] text-ink">Plan the work once. Let your agents run it side by side.</p>
       </div>
       <div className="flex flex-col px-6 py-8 sm:px-12">
-        <div className="lg:hidden">
-          <Logo />
+        <div className="flex items-center justify-between lg:justify-end">
+          <div className="lg:hidden">
+            <Logo />
+          </div>
+          <Link to="/" className="text-[14px] font-medium text-ink-3 hover:text-ink hover:underline underline-offset-4">
+            Back to home
+          </Link>
         </div>
         <div className="mx-auto my-auto w-full max-w-md py-10">
           {DEMO_MODE ? (

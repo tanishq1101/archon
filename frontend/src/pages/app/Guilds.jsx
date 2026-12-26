@@ -125,15 +125,22 @@ export default function Guilds() {
           {shown.length ? (
             <ul className="divide-y divide-line rounded-xl border border-line bg-white">
               {shown.map((g) => (
-                <li key={g.id} className="flex flex-col gap-4 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-                  <div className="min-w-0">
-                    <h2 className="title text-[23px] leading-snug text-ink">
-                      <button type="button" className="text-left hover:underline" onClick={() => setParams({ group: g.id })}>
-                        {g.name}
-                      </button>
-                    </h2>
-                    <p className="mt-1 max-w-[62ch] text-[15px] leading-7 text-ink-2">{g.tagline}</p>
-                    {g.members > 0 && <p className="mt-1 text-[13.5px] text-ink-3">{members(g)}</p>}
+                <li key={g.id} className="flex flex-col gap-4 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-7">
+                  <div className="flex min-w-0 items-center gap-5">
+                    {g.cover && (
+                      <div className="img-frame hidden h-16 w-24 shrink-0 sm:block">
+                        <img src={g.cover} alt="" loading="lazy" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <h2 className="title text-[23px] leading-snug text-ink">
+                        <button type="button" className="text-left hover:underline" onClick={() => setParams({ group: g.id })}>
+                          {g.name}
+                        </button>
+                      </h2>
+                      <p className="mt-1 max-w-[62ch] text-[15px] leading-7 text-ink-2">{g.tagline}</p>
+                      {g.members > 0 && <p className="mt-1 text-[13.5px] text-ink-3">{members(g)}</p>}
+                    </div>
                   </div>
                   <div className="shrink-0">
                     <JoinButton group={g} busy={busy === g.id} onToggle={toggle} />

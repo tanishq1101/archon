@@ -68,11 +68,13 @@ export const VAULT_KINDS = {
   agents: "AGENTS.md",
 };
 
-// Sample missions: shown on the landing page and offered when creating a mission.
+// Sample missions: first 4 shown on the landing page; all available on /blueprints and New Mission.
 export const MISSION_SAMPLES = [
   {
     id: "billing-export",
     short: "Billing export",
+    category: "Financial Systems",
+    cover: "/images/blueprint-ledger.jpg",
     title: "Billing ledger with CSV and PDF export",
     intent: "Build a double-entry billing ledger API, with CSV and PDF invoice exports filtered by date.",
     constraints:
@@ -89,6 +91,8 @@ export const MISSION_SAMPLES = [
   {
     id: "enterprise-sso",
     short: "Company sign-in",
+    category: "Security & Auth",
+    cover: "/images/blueprint-security.jpg",
     title: "SAML sign-in and user sync",
     intent: "Let companies sign in with Okta or Microsoft Entra ID and sync their users, without breaking email sign-in.",
     constraints:
@@ -105,6 +109,8 @@ export const MISSION_SAMPLES = [
   {
     id: "fastify-migration",
     short: "Framework migration",
+    category: "Distributed Systems",
+    cover: "/images/blueprint-distributed.jpg",
     title: "Move an API from Express to Fastify",
     intent: "Move 42 public API routes from Express to Fastify, with the same responses and an instant way back.",
     constraints:
@@ -121,6 +127,8 @@ export const MISSION_SAMPLES = [
   {
     id: "incident-timeline",
     short: "Incident timeline",
+    category: "Infrastructure",
+    cover: "/images/eng-server-racks.jpg",
     title: "On-call incident timeline",
     intent: "Build an incident timeline that takes in PagerDuty alerts, matches them to recent deploys and drafts the shift handoff.",
     constraints:
@@ -132,6 +140,42 @@ export const MISSION_SAMPLES = [
       [["Incident tables", "Claude Code"], ["Webhook API contract", "Codex CLI"], ["Retention policy", "Engineer"]],
       [["Alert intake", "Claude Code"], ["Timeline and replay API", "Claude Code"], ["Timeline screen", "Cursor"]],
       [["Live updates", "Cursor"], ["Retry worker", "Codex CLI"]],
+    ],
+  },
+  {
+    id: "vault-retrieval",
+    short: "Docs search",
+    category: "Search & AI",
+    cover: "/images/blueprint-knowledge.jpg",
+    title: "Hybrid BM25 & vector documentation search",
+    intent: "Index internal runbooks and ADRs with fast keyword + semantic search, inline citations, and zero cross-tenant leakage.",
+    constraints:
+      "Every answer must cite source document IDs. Filter by tenant_id before ranking. Query latency under 180 ms at p95.",
+    stack: ["Python", "FastAPI", "PostgreSQL", "React", "Tailwind"],
+    autonomy: "assisted",
+    budget_tokens: 1_250_000,
+    waves: [
+      [["Document chunk schema", "Claude Code"], ["Search API contract", "Codex CLI"]],
+      [["BM25 & vector ranker", "Claude Code"], ["Citation highlighter UI", "Cursor"]],
+      [["Tenant isolation test suite", "Codex CLI"], ["Reindex CLI worker", "Claude Code"]],
+    ],
+  },
+  {
+    id: "multi-agent-ci",
+    short: "Diff review bot",
+    category: "Distributed Systems",
+    cover: "/images/blueprint-swarm.jpg",
+    title: "Automated pull-request verification runner",
+    intent: "Run policy checks, secret scanning, and spec-acceptance verification on every pull request with concise inline annotations.",
+    constraints:
+      "Never store raw repository archives. Complete deterministic checks under 5 seconds. Fail closed on missing webhook signatures.",
+    stack: ["TypeScript", "Node.js", "Docker", "PostgreSQL", "Redis"],
+    autonomy: "supervised",
+    budget_tokens: 1_000_000,
+    waves: [
+      [["Webhook verifier & queue", "Claude Code"], ["Check-run payload schema", "Codex CLI"]],
+      [["Secret & SQL scanner", "Claude Code"], ["Annotation publisher", "Claude Code"], ["Status dashboard", "Cursor"]],
+      [["Replay & rate-limit tests", "Codex CLI"]],
     ],
   },
 ];

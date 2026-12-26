@@ -208,9 +208,24 @@ export default function Blueprints() {
           {shown.length ? (
             <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {shown.map((b) => (
-                <li key={b.id} className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-white hover:border-ink/30">
-                  <div className="flex h-32 items-center justify-center bg-[#DCE5DE]">
-                    <WaveGlyph waves={b.waves} units={b.units_count} />
+                <li key={b.id} className="group card-editorial relative flex flex-col overflow-hidden">
+                  <div className="relative flex h-36 items-center justify-center overflow-hidden bg-sage">
+                    {b.cover ? (
+                      <>
+                        <img
+                          src={b.cover}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/65 via-forest-deep/15 to-transparent" />
+                        <div className="absolute bottom-3 right-3.5">
+                          <WaveGlyph waves={b.waves} units={b.units_count} className="scale-75 origin-bottom-right" />
+                        </div>
+                      </>
+                    ) : (
+                      <WaveGlyph waves={b.waves} units={b.units_count} />
+                    )}
                   </div>
                   <div className="flex flex-1 flex-col p-5">
                     <h2 className="title text-[22px] leading-snug text-ink">

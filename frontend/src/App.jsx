@@ -6,6 +6,9 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { PageLoader } from "@/components/common/Loaders";
 
 const Landing = lazy(() => import("@/pages/Landing"));
+const Workflow = lazy(() => import("@/pages/Workflow"));
+const PublicBlueprints = lazy(() => import("@/pages/PublicBlueprints"));
+const Security = lazy(() => import("@/pages/Security"));
 const AuthPage = lazy(() => import("@/pages/AuthPage"));
 const Legal = lazy(() => import("@/pages/Legal"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -21,7 +24,7 @@ const Blueprints = lazy(() => import("@/pages/app/Blueprints"));
 const Guilds = lazy(() => import("@/pages/app/Guilds"));
 
 function ScrollManager() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
 
   useEffect(() => {
     if (hash) {
@@ -34,15 +37,17 @@ function ScrollManager() {
         }
         return false;
       };
-      if (!attemptScroll()) {
-        const timer = setTimeout(attemptScroll, 120);
-        return () => clearTimeout(timer);
-      }
-      return undefined;
+      if (attemptScroll()) return undefined;
+      let tries = 0;
+      const timer = setInterval(() => {
+        tries += 1;
+        if (attemptScroll() || tries >= 12) clearInterval(timer);
+      }, 60);
+      return () => clearInterval(timer);
     }
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     return undefined;
-  }, [pathname, hash]);
+  }, [pathname, hash, key]);
 
   return null;
 }
@@ -62,6 +67,9 @@ export default function App() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/how-it-works" element={<Workflow />} />
+          <Route path="/blueprints" element={<PublicBlueprints />} />
+          <Route path="/security" element={<Security />} />
           <Route path="/sign-in/*" element={<AuthPage mode="sign-in" />} />
           <Route path="/sign-up/*" element={<AuthPage mode="sign-up" />} />
           <Route path="/privacy" element={<Legal kind="privacy" />} />
@@ -86,7 +94,9 @@ export default function App() {
             <Route path="blueprints" element={<Blueprints />} />
             <Route path="guilds" element={<Guilds />} />
           </Route>
-          {/* Preserve legacy routes */}
+          {/* Preserve legacy & friendly alias routes */}
+          <Route path="/workflow" element={<Navigate to="/how-it-works" replace />} />
+          <Route path="/docs" element={<Navigate to="/how-it-works" replace />} />
           <Route path="/auth" element={<Navigate to="/sign-in" replace />} />
           <Route path="/dashboard" element={<Navigate to="/app" replace />} />
           <Route path="/architect" element={<Navigate to="/app/missions/new" replace />} />

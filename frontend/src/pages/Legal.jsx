@@ -245,12 +245,24 @@ function sectionsToMarkdown(title, updated, sections) {
   return out.join("\n");
 }
 
-const withCode = (text) =>
+const EMAIL_RE = /([a-z0-9._%+-]+@meridian\.engineering)/gi;
+
+const formatInline = (text) =>
   text.split("`").map((part, i) =>
     i % 2 ? (
-      <code key={i} className="rounded bg-paper-50 px-1 font-mono text-[12.5px] text-ink">{part}</code>
+      <code key={i} className="rounded bg-paper-50 px-1.5 py-0.5 font-mono text-[12.5px] text-ink border border-line">
+        {part}
+      </code>
     ) : (
-      part
+      part.split(EMAIL_RE).map((chunk, j) =>
+        j % 2 ? (
+          <a key={`${i}-${j}`} href={`mailto:${chunk}`} className="text-ink underline decoration-sig underline-offset-4 hover:text-sig-deep">
+            {chunk}
+          </a>
+        ) : (
+          chunk
+        ),
+      )
     ),
   );
 
@@ -270,6 +282,10 @@ export default function Legal({ kind }) {
           In effect from {effectiveDate}. See also the{" "}
           <Link to={isPrivacy ? "/terms" : "/privacy"} className="text-ink underline underline-offset-4">
             {isPrivacy ? "terms and conditions" : "privacy policy"}
+          </Link>{" "}
+          and{" "}
+          <Link to="/security" className="text-ink underline underline-offset-4">
+            security overview
           </Link>
           .
         </p>
@@ -309,13 +325,13 @@ export default function Legal({ kind }) {
                 </h2>
                 <div className="mt-4 space-y-4 text-[15.5px] leading-7 text-ink-2">
                   {s.paragraphs.map((p, idx) => (
-                    <p key={idx}>{p}</p>
+                    <p key={idx}>{formatInline(p)}</p>
                   ))}
                   {s.bullets && (
                     <ul className="list-disc space-y-2.5 pl-5">
                       {s.bullets.map((b, idx) => (
                         <li key={idx} className="[overflow-wrap:anywhere]">
-                          {withCode(b)}
+                          {formatInline(b)}
                         </li>
                       ))}
                     </ul>
